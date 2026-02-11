@@ -20,3 +20,54 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 */
 package crypto
+
+import (
+	"fmt"
+	"log"
+	"os"
+	"os/signal"
+	"strings"
+
+	"github.com/adshao/go-binance/v2"
+	"github.com/spf13/viper"
+)
+
+type symbols []string
+
+func GetSymbols() symbols {
+	symbolsStr := viper.GetString("binance.symbols")
+	if symbolsStr == "" {
+		symbolsStr = viper.GetString("symbols")
+	}
+	if symbolsStr == "" {
+		symbolsStr = "btcusdt,ethusdt"
+	}
+	symbols := strings.Split(strings.TrimSpace(symbolsStr), ",")
+	if len(symbols) == 0 {
+		fmt.Println("No symbols found in config")
+		return nil
+	}
+	return symbols
+}
+
+func StreamMarket(symbols symbols) {
+	handler := func(event *binance.WsMarketStatEvent) {
+		fmt.Printf("Symbol: %s  LastPrice: %s  PriceChange: %s  PriceChange%%: %s\n",
+			event.Symbol, event.LastPrice, event.PriceChange, event.PriceChangePercent)
+	}
+
+	errHandler := func(err error) {
+		log.Printf("ws error: %v", err)
+	}
+
+	doneC, stopC, err := binance.WsCombinedMarketStatServe(symbols, handler, errHandler)
+	if err != nil {
+		fmt.Println(err)
+		return
+	}
+
+	sigChan := make(chan os.Signal, 1)
+	signal.Notify(sigChan, os.Interrupt)
+	<-sigChan
+	defer func() { close(stopC); <-doneC }()
+}

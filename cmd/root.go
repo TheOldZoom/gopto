@@ -22,15 +22,12 @@ THE SOFTWARE.
 package cmd
 
 import (
-	"fmt"
 	"gopto/config"
+	"gopto/internal/crypto"
 	"log"
 	"os"
-	"os/signal"
 	"path/filepath"
-	"strings"
 
-	"github.com/adshao/go-binance/v2"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 )
@@ -42,36 +39,7 @@ var rootCmd = &cobra.Command{
 	Short: "A CLI for tracking crypto prices",
 	Long:  `Gopto is a CLI for tracking crypto prices`,
 	Run: func(cmd *cobra.Command, args []string) {
-		handler := func(event *binance.WsMarketStatEvent) {
-			fmt.Printf("Symbol: %s  LastPrice: %s  PriceChange: %s  PriceChange%%: %s\n",
-				event.Symbol, event.LastPrice, event.PriceChange, event.PriceChangePercent)
-		}
-
-		errHandler := func(err error) {
-			log.Printf("ws error: %v", err)
-		}
-		symbolsStr := viper.GetString("binance.symbols")
-		if symbolsStr == "" {
-			symbolsStr = viper.GetString("symbols")
-		}
-		if symbolsStr == "" {
-			symbolsStr = "btcusdt,ethusdt"
-		}
-		symbols := strings.Split(strings.TrimSpace(symbolsStr), ",")
-		if len(symbols) == 0 {
-			fmt.Println("No symbols found in config")
-			return
-		}
-		doneC, stopC, err := binance.WsCombinedMarketStatServe(symbols, handler, errHandler)
-		if err != nil {
-			fmt.Println(err)
-			return
-		}
-
-		sigChan := make(chan os.Signal, 1)
-		signal.Notify(sigChan, os.Interrupt)
-		<-sigChan
-		defer func() { close(stopC); <-doneC }()
+		crypto.StreamMarket(crypto.GetSymbols())
 	},
 }
 

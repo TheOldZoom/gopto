@@ -21,9 +21,7 @@ THE SOFTWARE.
 */
 package main
 
-import (
-	"gopto/cmd"
-)
+import "gopto/cmd"
 
 func main() {
 	cmd.Execute()
