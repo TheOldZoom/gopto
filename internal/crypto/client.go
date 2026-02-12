@@ -23,7 +23,6 @@ package crypto
 
 import (
 	"fmt"
-	"log"
 	"os"
 	"os/signal"
 	"strings"
@@ -32,9 +31,7 @@ import (
 	"github.com/spf13/viper"
 )
 
-type symbols []string
-
-func GetSymbols() symbols {
+func GetSymbols() Symbols {
 	symbolsStr := viper.GetString("binance.symbols")
 	if symbolsStr == "" {
 		symbolsStr = viper.GetString("symbols")
@@ -47,22 +44,31 @@ func GetSymbols() symbols {
 		fmt.Println("No symbols found in config")
 		return nil
 	}
+	return Symbols(symbols)
+}
+
+func delSymbol(symbols Symbols, symbol string) Symbols {
+	for i, s := range symbols {
+		if s == symbol {
+			return append(symbols[:i], symbols[i+1:]...)
+		}
+	}
 	return symbols
 }
 
-func StreamMarket(symbols symbols) {
+func StreamMarket(symbols Symbols) {
 	handler := func(event *binance.WsMarketStatEvent) {
 		fmt.Printf("Symbol: %s  LastPrice: %s  PriceChange: %s  PriceChange%%: %s\n",
 			event.Symbol, event.LastPrice, event.PriceChange, event.PriceChangePercent)
 	}
 
 	errHandler := func(err error) {
-		log.Printf("ws error: %v", err)
+		fmt.Printf("ws error %v\n", err)
 	}
 
 	doneC, stopC, err := binance.WsCombinedMarketStatServe(symbols, handler, errHandler)
 	if err != nil {
-		fmt.Println(err)
+		fmt.Printf("failed to start ws: %v\n", err)
 		return
 	}
 

@@ -22,14 +22,16 @@ THE SOFTWARE.
 package cmd
 
 import (
-	"gopto/config"
-	"gopto/internal/crypto"
+	"bytes"
 	"log"
 	"os"
 	"path/filepath"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
+
+	"gopto/config"
+	"gopto/internal/crypto"
 )
 
 var cfgFile string
@@ -62,8 +64,7 @@ func initConfig() {
 			cobra.CheckErr(err)
 		}
 	} else {
-		viper.SetConfigFile("config/defaults.yaml")
-		_ = viper.ReadInConfig()
+		_ = viper.ReadConfig(bytes.NewReader(config.DefaultsYAML))
 		home, err := os.UserHomeDir()
 		cobra.CheckErr(err)
 		configDir := filepath.Join(home, ".config", "gopto")
@@ -73,7 +74,7 @@ func initConfig() {
 		viper.SetConfigName("config")
 		_ = viper.MergeInConfig()
 		userConfigPath := filepath.Join(configDir, "config.yaml")
-		if err := config.MergeDefaultsIntoUserConfig("config/defaults.yaml", userConfigPath); err != nil {
+		if err := config.MergeDefaultsIntoUserConfigFromBytes(config.DefaultsYAML, userConfigPath); err != nil {
 			log.Printf("config sync: %v", err)
 		}
 		_ = viper.MergeInConfig()

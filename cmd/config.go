@@ -22,7 +22,13 @@ THE SOFTWARE.
 package cmd
 
 import (
+	"fmt"
+	"strings"
+
+	"gopto/config"
+
 	"github.com/spf13/cobra"
+	"go.yaml.in/yaml/v3"
 )
 
 // configCmd represents the config command
@@ -31,7 +37,50 @@ var configCmd = &cobra.Command{
 	Short: "Edit the config file",
 
 	Run: func(cmd *cobra.Command, args []string) {
+		cfgPath := config.GetConfigPath()
 
+		if len(args) == 0 {
+			cfg, err := config.ReadConfig(cfgPath)
+			if err != nil {
+				fmt.Printf("failed to read config: %v\n", err)
+				return
+			}
+			out, err := yaml.Marshal(cfg)
+			if err != nil {
+				fmt.Printf("failed to format config: %v\n", err)
+				return
+			}
+			fmt.Print(string(out))
+			return
+		}
+
+		if len(args) == 1 {
+			key := args[0]
+			if !config.CheckKeyInConfig(cfgPath, key) {
+				fmt.Printf("key %q not found in config\n", key)
+				return
+			}
+			val := config.GetConfigValue(cfgPath, key)
+			out, err := yaml.Marshal(val)
+			if err != nil {
+				fmt.Printf("%s: %v\n", key, val)
+				return
+			}
+			fmt.Print(strings.TrimSuffix(string(out), "\n") + "\n")
+			return
+		}
+
+		key := args[0]
+		value := args[1]
+		if !config.CheckKeyInConfig(cfgPath, key) {
+			fmt.Printf("key %q not found in config\n", key)
+			return
+		}
+		if err := config.EditValueInConfig(cfgPath, key, value); err != nil {
+			fmt.Printf("failed to update config: %v\n", err)
+			return
+		}
+		fmt.Printf("updated %s\n", key)
 	},
 }
 
