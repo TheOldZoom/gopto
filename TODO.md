@@ -2,8 +2,8 @@
 
 ## 1. Data layer – price type and streaming
 
-[ ] Define a simple price struct in `internal/crypto` (e.g. Symbol, LastPrice, PriceChange, PriceChangePercent) that matches what Binance sends.
-[ ] Add a function that starts the Binance WebSocket and sends price events to a `chan` instead of (or in addition to) printing (so TUI can consume it).
+[x] Define a simple price struct in `internal/crypto` (e.g. Symbol, LastPrice, PriceChange, PriceChangePercent) that matches what Binance sends.
+[x] Add a function that starts the Binance WebSocket and sends price events to a `chan` instead of (or in addition to) printing (so TUI can consume it).
 [ ] Ensure `GetSymbols()` is called before starting the stream and that the TUI can receive the same symbol list (e.g. pass symbols into the TUI model at startup).
 
 ## 2. TUI model – hold state for prices

@@ -33,7 +33,7 @@ import (
 	"github.com/spf13/viper"
 
 	"gopto/config"
-	// "gopto/internal/crypto"
+	"gopto/internal/crypto"
 	tui "gopto/internal/tui"
 )
 
@@ -44,8 +44,9 @@ var rootCmd = &cobra.Command{
 	Short: "A CLI for tracking crypto prices",
 	Long:  `Gopto is a CLI for tracking crypto prices`,
 	Run: func(cmd *cobra.Command, args []string) {
-		// crypto.StreamMarket(crypto.GetSymbols())
-		p := tea.NewProgram(tui.InitialModel())
+		go crypto.StreamMarket(crypto.GetSymbols())
+		symbols := crypto.GetSymbols()
+		p := tea.NewProgram(tui.InitialModel(symbols))
 		if _, err := p.Run(); err != nil {
 			fmt.Printf("tui error: %v\n", err)
 			os.Exit(1)

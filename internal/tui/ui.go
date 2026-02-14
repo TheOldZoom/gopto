@@ -22,37 +22,46 @@ THE SOFTWARE.
 package tui
 
 import (
-	"strings"
+	"fmt"
 
+	"github.com/adshao/go-binance/v2"
 	tea "github.com/charmbracelet/bubbletea"
+
+	"gopto/internal/crypto"
 )
 
 type model struct {
-	posX int
+	symbols crypto.Symbols
+	prices  map[string]*binance.WsMarketStatEvent
 }
 
-func InitialModel() model {
+func InitialModel(symbols crypto.Symbols) model {
 	return model{
-		posX: 5,
+		symbols: symbols,
+		prices:  make(map[string]*binance.WsMarketStatEvent),
 	}
 }
 
+func waitForPrice() tea.Msg {
+	return <-crypto.MarketChannel
+}
+
 func (m model) Init() tea.Cmd {
-	return nil
+	return waitForPrice
 }
 
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
+	case *binance.WsMarketStatEvent:
+		if m.prices == nil {
+			m.prices = make(map[string]*binance.WsMarketStatEvent)
+		}
+		m.prices[msg.Symbol] = msg
+		return m, waitForPrice
 	case tea.KeyMsg:
 		switch msg.String() {
 		case "q", "ctrl+c":
 			return m, tea.Quit
-		case "left", "h":
-			if m.posX > 0 {
-				m.posX--
-			}
-		case "right", "l":
-			m.posX++
 		}
 	}
 	return m, nil
@@ -60,6 +69,14 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 func (m model) View() string {
 	s := "Press 'q' to quit.\n\n"
-	s += strings.Repeat(" ", m.posX) + "●\n"
+	for _, sym := range m.symbols {
+		e := m.prices[sym]
+		if e != nil {
+			s += fmt.Sprintf("%s: LastPrice %s  PriceChange %s  Change%% %s\n",
+				sym, e.LastPrice, e.PriceChange, e.PriceChangePercent)
+		} else {
+			s += fmt.Sprintf("%s: —\n", sym)
+		}
+	}
 	return s
 }

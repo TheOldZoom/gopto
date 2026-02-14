@@ -31,6 +31,8 @@ import (
 	"github.com/spf13/viper"
 )
 
+var MarketChannel = make(chan *binance.WsMarketStatEvent, 100)
+
 func GetSymbols() Symbols {
 	symbolsStr := viper.GetString("binance.symbols")
 	if symbolsStr == "" {
@@ -47,33 +49,21 @@ func GetSymbols() Symbols {
 	return Symbols(symbols)
 }
 
-func delSymbol(symbols Symbols, symbol string) Symbols {
-	for i, s := range symbols {
-		if s == symbol {
-			return append(symbols[:i], symbols[i+1:]...)
-		}
-	}
-	return symbols
-}
-
 func StreamMarket(symbols Symbols) {
 	handler := func(event *binance.WsMarketStatEvent) {
-		fmt.Printf("Symbol: %s  LastPrice: %s  PriceChange: %s  PriceChange%%: %s\n",
-			event.Symbol, event.LastPrice, event.PriceChange, event.PriceChangePercent)
+		MarketChannel <- event
 	}
-
 	errHandler := func(err error) {
 		fmt.Printf("ws error %v\n", err)
 	}
-
 	doneC, stopC, err := binance.WsCombinedMarketStatServe(symbols, handler, errHandler)
 	if err != nil {
 		fmt.Printf("failed to start ws: %v\n", err)
 		return
 	}
-
 	sigChan := make(chan os.Signal, 1)
 	signal.Notify(sigChan, os.Interrupt)
 	<-sigChan
-	defer func() { close(stopC); <-doneC }()
+	close(stopC)
+	<-doneC
 }
