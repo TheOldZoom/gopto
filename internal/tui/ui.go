@@ -23,11 +23,10 @@ package tui
 
 import (
 	"fmt"
+	"gopto/internal/crypto"
 
 	"github.com/adshao/go-binance/v2"
 	tea "github.com/charmbracelet/bubbletea"
-
-	"gopto/internal/crypto"
 )
 
 type model struct {

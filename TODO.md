@@ -4,13 +4,12 @@
 
 [x] Define a simple price struct in `internal/crypto` (e.g. Symbol, LastPrice, PriceChange, PriceChangePercent) that matches what Binance sends.
 [x] Add a function that starts the Binance WebSocket and sends price events to a `chan` instead of (or in addition to) printing (so TUI can consume it).
-[ ] Ensure `GetSymbols()` is called before starting the stream and that the TUI can receive the same symbol list (e.g. pass symbols into the TUI model at startup).
+[x] Ensure `GetSymbols()` is called before starting the stream and that the TUI can receive the same symbol list (e.g. pass symbols into the TUI model at startup).
 
 ## 2. TUI model – hold state for prices
 
 [ ] Add a field to the TUI model to store the current symbol list (e.g. `symbols []string`), set from config at startup.
 [ ] Add a field to store the latest price per symbol (e.g. `prices map[string]YourPriceStruct` or a slice of price structs).
-[ ] Remove or repurpose the placeholder `posX` (moving dot) once you’re ready to show only price data.
 [ ] Define a custom Bubble Tea message type for “price update” (e.g. `PriceUpdateMsg` holding one price event).
 [ ] In `Update()`, handle that message type by updating the model’s price map/slice and returning the updated model.
 
