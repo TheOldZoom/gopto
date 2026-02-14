@@ -23,15 +23,18 @@ package cmd
 
 import (
 	"bytes"
+	"fmt"
 	"log"
 	"os"
 	"path/filepath"
 
+	tea "github.com/charmbracelet/bubbletea"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 
 	"gopto/config"
-	"gopto/internal/crypto"
+	// "gopto/internal/crypto"
+	tui "gopto/internal/tui"
 )
 
 var cfgFile string
@@ -41,7 +44,12 @@ var rootCmd = &cobra.Command{
 	Short: "A CLI for tracking crypto prices",
 	Long:  `Gopto is a CLI for tracking crypto prices`,
 	Run: func(cmd *cobra.Command, args []string) {
-		crypto.StreamMarket(crypto.GetSymbols())
+		// crypto.StreamMarket(crypto.GetSymbols())
+		p := tea.NewProgram(tui.InitialModel())
+		if _, err := p.Run(); err != nil {
+			fmt.Printf("tui error: %v\n", err)
+			os.Exit(1)
+		}
 	},
 }
 
