@@ -24,45 +24,12 @@ package config
 import (
 	_ "embed"
 	"os"
-	"path/filepath"
-	"strings"
 
 	"go.yaml.in/yaml/v3"
 )
 
 //go:embed defaults.yaml
 var DefaultsYAML []byte
-
-func GetConfigPath() string {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return ""
-	}
-	return filepath.Join(home, ".config", "gopto", "config.yaml")
-}
-
-func ReadConfig(configPath string) (map[string]interface{}, error) {
-	data, err := os.ReadFile(configPath)
-	if err != nil {
-		return make(map[string]interface{}), nil
-	}
-	var config map[string]interface{}
-	if err := yaml.Unmarshal(data, &config); err != nil {
-		return nil, err
-	}
-	if config == nil {
-		config = make(map[string]interface{})
-	}
-	return config, nil
-}
-
-func MergeDefaultsIntoUserConfig(defaultsPath, userPath string) error {
-	defaultsData, err := os.ReadFile(defaultsPath)
-	if err != nil {
-		return err
-	}
-	return MergeDefaultsIntoUserConfigFromBytes(defaultsData, userPath)
-}
 
 func MergeDefaultsIntoUserConfigFromBytes(defaultsData []byte, userPath string) error {
 	var defaultsMap map[string]interface{}
@@ -111,81 +78,4 @@ func DeepCopyValue(v interface{}) interface{} {
 		return copy
 	}
 	return v
-}
-
-func getAtPath(m map[string]interface{}, path []string) interface{} {
-	if len(path) == 0 {
-		return nil
-	}
-	seg := path[0]
-	v, ok := m[seg]
-	if !ok {
-		return nil
-	}
-	if len(path) == 1 {
-		return v
-	}
-	next, ok := v.(map[string]interface{})
-	if !ok {
-		return nil
-	}
-	return getAtPath(next, path[1:])
-}
-
-func setAtPath(m map[string]interface{}, path []string, value interface{}) {
-	if len(path) == 0 {
-		return
-	}
-	if len(path) == 1 {
-		m[path[0]] = value
-		return
-	}
-	seg := path[0]
-	next, ok := m[seg].(map[string]interface{})
-	if !ok || next == nil {
-		next = make(map[string]interface{})
-		m[seg] = next
-	}
-	setAtPath(next, path[1:], value)
-}
-
-func EditValueInConfig(configPath, key string, value interface{}) error {
-	data, err := os.ReadFile(configPath)
-	if err != nil {
-		return err
-	}
-	var config map[string]interface{}
-	if err := yaml.Unmarshal(data, &config); err != nil {
-		return err
-	}
-	setAtPath(config, strings.Split(key, "."), value)
-	out, err := yaml.Marshal(config)
-	if err != nil {
-		return err
-	}
-	return os.WriteFile(configPath, out, 0o600)
-}
-
-func CheckKeyInConfig(configPath, key string) bool {
-	data, err := os.ReadFile(configPath)
-	if err != nil {
-		return false
-	}
-	var config map[string]interface{}
-	if err := yaml.Unmarshal(data, &config); err != nil {
-		return false
-	}
-	return getAtPath(config, strings.Split(key, ".")) != nil
-}
-
-func GetConfigValue(configPath, key string) interface{} {
-	data, err := os.ReadFile(configPath)
-	if err != nil {
-		return nil
-	}
-	var config map[string]interface{}
-	if err := yaml.Unmarshal(data, &config); err != nil {
-		return nil
-	}
-	return getAtPath(config, strings.Split(key, "."))
 }
