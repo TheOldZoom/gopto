@@ -48,7 +48,7 @@ var rootCmd = &cobra.Command{
 	Run: func(cmd *cobra.Command, args []string) {
 		symbols := crypto.GetSymbols()
 		go crypto.StreamMarket(symbols)
-		p := tea.NewProgram(tui.InitialModel(symbols))
+		p := tea.NewProgram(tui.InitialModel(symbols), tea.WithAltScreen())
 		if _, err := p.Run(); err != nil {
 			fmt.Printf("tui error: %v\n", err)
 			os.Exit(1)

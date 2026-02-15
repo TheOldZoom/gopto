@@ -27,11 +27,26 @@ import (
 
 	"github.com/adshao/go-binance/v2"
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 )
+
+var chartBox = lipgloss.NewStyle().
+	Border(lipgloss.RoundedBorder()).
+	BorderForeground(lipgloss.Color("62")).
+	Padding(0, 1).
+	Width(60).
+	Height(20)
+
+var titleStyle = lipgloss.NewStyle().
+	Bold(true).
+	Foreground(lipgloss.Color("62")).
+	Padding(0, 0, 0, 1)
 
 type model struct {
 	symbols crypto.Symbols
 	prices  map[string]*binance.WsMarketStatEvent
+	Width   int
+	Height  int
 }
 
 func InitialModel(symbols crypto.Symbols) model {
@@ -46,7 +61,7 @@ func waitForPrice() tea.Msg {
 }
 
 func (m model) Init() tea.Cmd {
-	return waitForPrice
+	return tea.Batch(waitForPrice, tea.WindowSize())
 }
 
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -62,20 +77,120 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case "q", "ctrl+c":
 			return m, tea.Quit
 		}
+	case tea.WindowSizeMsg:
+		m.Width = msg.Width
+		m.Height = msg.Height
+		return m, nil
 	}
 	return m, nil
 }
 
 func (m model) View() string {
-	s := "Press 'q' to quit.\n\n"
-	for _, sym := range m.symbols {
-		e := m.prices[sym]
-		if e != nil {
-			s += fmt.Sprintf("%s: LastPrice %s  PriceChange %s  Change%% %s\n",
-				sym, e.LastPrice, e.PriceChange, e.PriceChangePercent)
-		} else {
-			s += fmt.Sprintf("%s: —\n", sym)
-		}
+	w, h := effectiveSize(m.Width, m.Height)
+	contentW, contentH := contentSize(w, h)
+
+	symbolsToShow, n := limitSymbols(m.symbols, 4)
+	if n == 0 {
+		return "Press 'q' to quit.\n\n(no symbols)"
 	}
-	return s
+
+	cols, numRows := gridLayout(n)
+	panelW, panelH := panelDimensions(contentW, contentH, cols, numRows)
+	panelStyle := newPanelStyle(panelW, panelH)
+
+	panels := make([]string, n)
+	for i := 0; i < n; i++ {
+		style := panelStyle
+		if n == 3 && i == 2 {
+			style = newPanelStyle(panelW*2, panelH)
+		}
+		panels[i] = m.renderPanel(style, symbolsToShow[i])
+	}
+	body := buildGrid(panels, cols, numRows)
+
+	return "Press 'q' to quit.\n\n" + body
+}
+
+func effectiveSize(w, h int) (int, int) {
+	if w <= 0 {
+		w = 80
+	}
+	if h <= 0 {
+		h = 24
+	}
+	return w, h
+}
+
+func contentSize(w, h int) (contentW, contentH int) {
+	const headerLines = 2
+	return w - 2, h - headerLines - 2
+}
+
+func limitSymbols(symbols crypto.Symbols, max int) (crypto.Symbols, int) {
+	n := len(symbols)
+	if n > max {
+		return symbols[:max], max
+	}
+	return symbols, n
+}
+
+func gridLayout(n int) (cols, rows int) {
+	switch n {
+	case 1:
+		return 1, 1
+	case 2:
+		return 2, 1
+	case 3, 4:
+		return 2, 2
+	default:
+		return 1, 1
+	}
+}
+
+func panelDimensions(contentW, contentH, cols, rows int) (panelW, panelH int) {
+	panelW = (contentW - (cols+1)*2) / cols
+	panelH = (contentH - (rows+1)*2) / rows
+	if panelW < 10 {
+		panelW = 10
+	}
+	if panelH < 4 {
+		panelH = 4
+	}
+	return panelW, panelH
+}
+
+func newPanelStyle(width, height int) lipgloss.Style {
+	return lipgloss.NewStyle().
+		Border(lipgloss.RoundedBorder()).
+		BorderForeground(lipgloss.Color("62")).
+		Padding(0, 1).
+		Width(width).
+		Height(height)
+}
+
+func (m model) renderPanel(style lipgloss.Style, sym string) string {
+	title := titleStyle.Render(sym)
+	e := m.prices[sym]
+	var body string
+	if e != nil {
+		body = style.Render(fmt.Sprintf("LastPrice %s\nPriceChange %s\nChange%% %s",
+			e.LastPrice, e.PriceChange, e.PriceChangePercent))
+	} else {
+		body = style.Render("—")
+	}
+	return lipgloss.JoinVertical(lipgloss.Left, title, body)
+}
+
+func buildGrid(panels []string, cols, numRows int) string {
+	var rowStrings []string
+	for r := 0; r < numRows; r++ {
+		start := r * cols
+		end := start + cols
+		if end > len(panels) {
+			end = len(panels)
+		}
+		row := lipgloss.JoinHorizontal(lipgloss.Top, panels[start:end]...)
+		rowStrings = append(rowStrings, row)
+	}
+	return lipgloss.JoinVertical(lipgloss.Left, rowStrings...)
 }
