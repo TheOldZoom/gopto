@@ -10,7 +10,7 @@ build:
 		arch=$$(echo $$p | cut -d/ -f2); \
 		echo "Building for $$os/$$arch"; \
 		mkdir -p build/$(VERSION); \
-		GOOS=$$os GOARCH=$$arch go build -o build/$(VERSION)/gopto-$(VERSION)-$$os-$$arch .; \
+		GOOS=$$os GOARCH=$$arch go build -o build/$(VERSION)/gopto-$$os-$$arch .; \
 	done
 
 build-os:
