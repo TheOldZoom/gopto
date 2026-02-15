@@ -28,7 +28,7 @@ import (
 	"os"
 	"path/filepath"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 
@@ -48,7 +48,7 @@ var rootCmd = &cobra.Command{
 	Run: func(cmd *cobra.Command, args []string) {
 		symbols := crypto.GetSymbols()
 		go crypto.StreamMarket(symbols)
-		p := tea.NewProgram(tui.InitialModel(symbols), tea.WithAltScreen())
+		p := tea.NewProgram(tui.InitialModel(symbols))
 		if _, err := p.Run(); err != nil {
 			fmt.Printf("tui error: %v\n", err)
 			os.Exit(1)

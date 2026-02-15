@@ -25,9 +25,9 @@ import (
 	"fmt"
 	"gopto/internal/crypto"
 
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/adshao/go-binance/v2"
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
 )
 
 var chartBox = lipgloss.NewStyle().
@@ -61,7 +61,7 @@ func waitForPrice() tea.Msg {
 }
 
 func (m model) Init() tea.Cmd {
-	return tea.Batch(waitForPrice, tea.WindowSize())
+	return tea.Batch(waitForPrice, func() tea.Msg { return tea.RequestWindowSize() })
 }
 
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -85,30 +85,33 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-func (m model) View() string {
+func (m model) View() tea.View {
 	w, h := effectiveSize(m.Width, m.Height)
 	contentW, contentH := contentSize(w, h)
 
 	symbolsToShow, n := limitSymbols(m.symbols, 4)
+	var body string
 	if n == 0 {
-		return "Press 'q' to quit.\n\n(no symbols)"
-	}
+		body = "Press 'q' to quit.\n\n(no symbols)"
+	} else {
+		cols, numRows := gridLayout(n)
+		panelW, panelH := panelDimensions(contentW, contentH, cols, numRows)
+		panelStyle := newPanelStyle(panelW, panelH)
 
-	cols, numRows := gridLayout(n)
-	panelW, panelH := panelDimensions(contentW, contentH, cols, numRows)
-	panelStyle := newPanelStyle(panelW, panelH)
-
-	panels := make([]string, n)
-	for i := 0; i < n; i++ {
-		style := panelStyle
-		if n == 3 && i == 2 {
-			style = newPanelStyle(panelW*2, panelH)
+		panels := make([]string, n)
+		for i := 0; i < n; i++ {
+			style := panelStyle
+			if n == 3 && i == 2 {
+				style = newPanelStyle(panelW*2, panelH)
+			}
+			panels[i] = m.renderPanel(style, symbolsToShow[i])
 		}
-		panels[i] = m.renderPanel(style, symbolsToShow[i])
+		body = "Press 'q' to quit.\n\n" + buildGrid(panels, cols, numRows)
 	}
-	body := buildGrid(panels, cols, numRows)
 
-	return "Press 'q' to quit.\n\n" + body
+	v := tea.NewView(body)
+	v.AltScreen = true
+	return v
 }
 
 func effectiveSize(w, h int) (int, int) {
