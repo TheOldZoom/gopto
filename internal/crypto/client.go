@@ -22,6 +22,7 @@ THE SOFTWARE.
 package crypto
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"os/signal"
@@ -66,4 +67,14 @@ func StreamMarket(symbols Symbols) {
 	<-sigChan
 	close(stopC)
 	<-doneC
+}
+
+func SymbolExists(symbol string) (bool, error) {
+	symbol = strings.ToUpper(symbol)
+	client := binance.NewClient("", "")
+	info, err := client.NewExchangeInfoService().Symbol(symbol).Do(context.Background())
+	if err != nil {
+		return false, err
+	}
+	return info.Symbols[0].Status == "TRADING", nil
 }
