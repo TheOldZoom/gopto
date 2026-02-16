@@ -2,6 +2,8 @@
 
 Terminal UI for tracking crypto prices and candlestick charts. Real-time spot data from Binance with no API keys required.
 
+![Gopto showcase project](.github/images/showcase.png)
+
 > This is my first project using Go.
 ## Features
 
