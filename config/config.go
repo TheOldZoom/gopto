@@ -24,9 +24,49 @@ package config
 import (
 	_ "embed"
 	"os"
+	"path/filepath"
+	"strings"
 
 	"go.yaml.in/yaml/v3"
 )
+
+const maxSymbols = 4
+
+func DefaultUserConfigPath() (string, error) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(home, ".config", "gopto", "config.yaml"), nil
+}
+
+func WriteSymbols(path string, symbols []string) error {
+	if len(symbols) > maxSymbols {
+		symbols = symbols[:maxSymbols]
+	}
+	cfg := make(map[string]interface{})
+	if data, err := os.ReadFile(path); err == nil {
+		if err := yaml.Unmarshal(data, &cfg); err != nil {
+			return err
+		}
+	}
+	binance, _ := cfg["binance"].(map[string]interface{})
+	if binance == nil {
+		binance = make(map[string]interface{})
+		cfg["binance"] = binance
+	}
+	upper := make([]string, len(symbols))
+	for i, s := range symbols {
+		upper[i] = strings.ToUpper(s)
+	}
+	binance["symbols"] = strings.Join(upper, ",")
+	out, err := yaml.Marshal(cfg)
+	if err != nil {
+		return err
+	}
+	_ = os.MkdirAll(filepath.Dir(path), 0o755)
+	return os.WriteFile(path, out, 0o600)
+}
 
 //go:embed defaults.yaml
 var DefaultsYAML []byte

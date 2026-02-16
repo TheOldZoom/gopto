@@ -33,7 +33,7 @@ import (
 	"github.com/spf13/viper"
 )
 
-const reconnectDelay = 5 * time.Second
+const reconnectDelay = 3 * time.Second
 
 var MarketChannel = make(chan *binance.WsMarketStatEvent, 100)
 var ErrorChannel = make(chan error, 10)
