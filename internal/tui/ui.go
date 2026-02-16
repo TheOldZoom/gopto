@@ -76,7 +76,6 @@ type redrawTick struct{}
 
 type ConnectionErrorMsg struct{ Err error }
 
-// AddSymbolResult is sent after checking with the server whether a symbol exists and is tradeable.
 type AddSymbolResult struct {
 	Symbol string
 	Ok     bool
@@ -84,27 +83,27 @@ type AddSymbolResult struct {
 }
 
 type model struct {
-	symbols         crypto.Symbols
-	prices          map[string]*binance.WsMarketStatEvent
-	charts          map[string]*tslc.Model
-	klines          map[string][]*binance.Kline
-	Width           int
-	Height          int
-	LastError       string
-	LastSuccessAt   time.Time
-	MenuScreen      string
-	MenuSel         int
-	AddInput        string
-	DeleteSel       int
-	SettingsSel     int
-	SettingsEditing int
-	SettingsEditBuf string
+	symbols                crypto.Symbols
+	prices                 map[string]*binance.WsMarketStatEvent
+	charts                 map[string]*tslc.Model
+	klines                 map[string][]*binance.Kline
+	Width                  int
+	Height                 int
+	LastError              string
+	LastSuccessAt          time.Time
+	MenuScreen             string
+	MenuSel                int
+	AddInput               string
+	DeleteSel              int
+	SettingsSel            int
+	SettingsEditing        int
+	SettingsEditBuf        string
 	FocusedSymbol          string
 	GridSel                int
 	GridSelVisible         bool
 	FocusedIntervalEditing bool
 	FocusedIntervalBuf     string
-	AddSymbolError         string // shown on add screen when server rejects the symbol
+	AddSymbolError         string
 }
 
 func waitForError() tea.Msg {
@@ -132,7 +131,6 @@ func fetchKlinesCmd(symbol string) tea.Cmd {
 	}
 }
 
-// checkSymbolCmd calls the server to verify the symbol exists and is tradeable; only then should it be added.
 func checkSymbolCmd(symbol string) tea.Cmd {
 	return func() tea.Msg {
 		ok, err := crypto.SymbolExists(symbol)

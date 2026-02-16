@@ -96,7 +96,6 @@ func (m model) handleMenuKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		case "enter":
 			sym := strings.ToLower(strings.TrimSpace(m.AddInput))
 			if sym != "" && len(m.symbols) < getMaxSymbols() {
-				// Require server to confirm symbol exists and is tradeable before adding
 				return m, tea.Batch(checkSymbolCmd(sym), waitForPrice, waitForError)
 			}
 			return m, cmd
@@ -227,7 +226,7 @@ func (m model) menuView(contentW, contentH int) string {
 	case "add":
 		inner = menuTitleStyle.Render("Add crypto")
 		if len(m.symbols) >= getMaxSymbols() {
-			inner += "\n" + metaStyle.Render("(max " + strconv.Itoa(getMaxSymbols()) + " symbols)")
+			inner += "\n" + metaStyle.Render("(max "+strconv.Itoa(getMaxSymbols())+" symbols)")
 		}
 		inner += "\n" + menuItemStyle.Render("Symbol (e.g. btcusdt): "+m.AddInput+"_")
 		if m.AddSymbolError != "" {
