@@ -116,9 +116,13 @@ func (m model) handleMenuKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			switch key {
 			case "enter":
 				_ = applySettingValue(m.SettingsEditing, m.SettingsEditBuf)
+				chartRelated := m.SettingsEditing >= 0 && m.SettingsEditing <= 3
 				m.SettingsEditing = -1
 				m.SettingsEditBuf = ""
-				return m, cmd
+				if chartRelated && m.charts != nil {
+					m.charts = make(map[string]*tslc.Model)
+				}
+				return m, tea.Batch(append([]tea.Cmd{waitForPrice, waitForError}, m.refreshKlinesCmds()...)...)
 			case "esc":
 				m.SettingsEditing = -1
 				m.SettingsEditBuf = ""

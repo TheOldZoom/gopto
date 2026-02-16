@@ -187,6 +187,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.klines = make(map[string][]*binance.Kline)
 		}
 		m.klines[msg.Symbol] = msg.Klines
+		m.ensureCharts()
 		m.fillCandleChart(msg.Symbol)
 		if reconnecting {
 			return m, tea.Batch(append([]tea.Cmd{waitForPrice, waitForError}, m.refreshKlinesCmds()...)...)

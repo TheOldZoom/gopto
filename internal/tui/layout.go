@@ -89,7 +89,7 @@ func newPanelStyle(width, height int) lipgloss.Style {
 }
 
 func (m model) panelHeader(sym string) string {
-	row := titleStyle.Render(sym) + "  " + metaStyle.Render("1m OHLC")
+	row := titleStyle.Render(sym) + "  " + metaStyle.Render(getKlineInterval()+" OHLC")
 	if m.prices != nil && m.prices[sym] != nil {
 		row = row + "  " + lastPriceStyle.Render("Last: "+m.prices[sym].LastPrice)
 	}

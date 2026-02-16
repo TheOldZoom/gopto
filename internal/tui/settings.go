@@ -38,8 +38,14 @@ type settingRow struct {
 	example string
 }
 
+var validKlineIntervals = map[string]bool{
+	"1m": true, "3m": true, "5m": true, "15m": true, "30m": true,
+	"1h": true, "2h": true, "4h": true, "6h": true, "8h": true, "12h": true,
+	"1d": true, "3d": true, "1w": true, "1M": true,
+}
+
 var settingRows = []settingRow{
-	{"kline_interval", "Kline interval", "string", "1m, 3m, 5m, 15m, 1h"},
+	{"kline_interval", "Kline interval", "string", "1m, 3m, 5m, 15m, 30m, 1h, 2h, 4h, 6h, 8h, 12h, 1d, 3d, 1w, 1M"},
 	{"kline_limit", "Kline limit", "int", "60"},
 	{"x_axis_steps", "X axis steps", "int", "5"},
 	{"y_axis_steps", "Y axis steps", "int", "4"},
@@ -134,6 +140,12 @@ func applySettingValue(i int, valueStr string) error {
 			valueStr = strings.ToLower(valueStr)
 			if valueStr != "" {
 				valueStr = valueStr[:1]
+			}
+		}
+		if r.key == "kline_interval" {
+			lower := strings.ToLower(valueStr)
+			if !validKlineIntervals[lower] && valueStr != "1M" {
+				return nil
 			}
 		}
 		viper.Set("settings."+r.key, valueStr)
@@ -235,7 +247,11 @@ func getMenuKey() string {
 }
 
 func getKlineIntervalMs() int64 {
-	s := strings.ToLower(getKlineInterval())
+	raw := getKlineInterval()
+	if raw == "1M" {
+		return 30 * 24 * 60 * 60 * 1000
+	}
+	s := strings.ToLower(raw)
 	switch s {
 	case "1m":
 		return 60 * 1000
@@ -253,21 +269,19 @@ func getKlineIntervalMs() int64 {
 		return 2 * 60 * 60 * 1000
 	case "4h":
 		return 4 * 60 * 60 * 1000
+	case "6h":
+		return 6 * 60 * 60 * 1000
+	case "8h":
+		return 8 * 60 * 60 * 1000
+	case "12h":
+		return 12 * 60 * 60 * 1000
 	case "1d":
 		return 24 * 60 * 60 * 1000
+	case "3d":
+		return 3 * 24 * 60 * 60 * 1000
+	case "1w":
+		return 7 * 24 * 60 * 60 * 1000
 	default:
-		if strings.HasSuffix(s, "m") {
-			n, _ := strconv.ParseInt(s[:len(s)-1], 10, 64)
-			if n > 0 {
-				return n * 60 * 1000
-			}
-		}
-		if strings.HasSuffix(s, "h") {
-			n, _ := strconv.ParseInt(s[:len(s)-1], 10, 64)
-			if n > 0 {
-				return n * 60 * 60 * 1000
-			}
-		}
 		return 60 * 1000
 	}
 }
