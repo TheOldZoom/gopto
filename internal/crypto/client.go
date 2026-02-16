@@ -103,7 +103,6 @@ func SymbolExists(symbol string) (bool, error) {
 	client := binance.NewClient("", "")
 	info, err := client.NewExchangeInfoService().Symbol(symbol).Do(context.Background())
 	if err != nil {
-		fmt.Printf("failed to check if symbol exists: %v\n", err)
 		return false, err
 	}
 	return info.Symbols[0].Status == "TRADING", nil

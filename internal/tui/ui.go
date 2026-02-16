@@ -76,6 +76,13 @@ type redrawTick struct{}
 
 type ConnectionErrorMsg struct{ Err error }
 
+// AddSymbolResult is sent after checking with the server whether a symbol exists and is tradeable.
+type AddSymbolResult struct {
+	Symbol string
+	Ok     bool
+	Err    error
+}
+
 type model struct {
 	symbols         crypto.Symbols
 	prices          map[string]*binance.WsMarketStatEvent
@@ -97,6 +104,7 @@ type model struct {
 	GridSelVisible         bool
 	FocusedIntervalEditing bool
 	FocusedIntervalBuf     string
+	AddSymbolError         string // shown on add screen when server rejects the symbol
 }
 
 func waitForError() tea.Msg {
@@ -121,6 +129,14 @@ func fetchKlinesCmd(symbol string) tea.Cmd {
 	return func() tea.Msg {
 		klines, err := crypto.FetchKlines(context.Background(), symbol, getKlineIntervalForSymbol(symbol), getKlineLimit())
 		return KlinesLoadedMsg{Symbol: symbol, Klines: klines, Err: err}
+	}
+}
+
+// checkSymbolCmd calls the server to verify the symbol exists and is tradeable; only then should it be added.
+func checkSymbolCmd(symbol string) tea.Cmd {
+	return func() tea.Msg {
+		ok, err := crypto.SymbolExists(symbol)
+		return AddSymbolResult{Symbol: symbol, Ok: ok, Err: err}
 	}
 }
 
@@ -196,6 +212,27 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.fillCandleChart(msg.Symbol)
 		if reconnecting {
 			return m, tea.Batch(append([]tea.Cmd{waitForPrice, waitForError}, m.refreshKlinesCmds()...)...)
+		}
+		return m, tea.Batch(waitForPrice, waitForError)
+	case AddSymbolResult:
+		if msg.Ok {
+			m.AddSymbolError = ""
+			m.symbols = append(m.symbols, msg.Symbol)
+			m.MenuScreen = ""
+			if m.charts == nil {
+				m.charts = make(map[string]*tslc.Model)
+			}
+			if m.klines == nil {
+				m.klines = make(map[string][]*binance.Kline)
+			}
+			m.ensureCharts()
+			_ = m.saveSymbolsConfig()
+			return m, tea.Batch(fetchKlinesCmd(msg.Symbol), waitForPrice, waitForError)
+		}
+		if msg.Err != nil {
+			m.AddSymbolError = msg.Err.Error()
+		} else {
+			m.AddSymbolError = "symbol not found or not tradeable"
 		}
 		return m, tea.Batch(waitForPrice, waitForError)
 	case tea.KeyMsg:

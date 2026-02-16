@@ -30,7 +30,6 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	tslc "github.com/NimbleMarkets/ntcharts/v2/linechart/timeserieslinechart"
-	"github.com/adshao/go-binance/v2"
 )
 
 var menuTitleStyle = lipgloss.NewStyle().
@@ -61,6 +60,7 @@ func (m model) handleMenuKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			if m.MenuSel == 0 {
 				m.MenuScreen = "add"
 				m.AddInput = ""
+				m.AddSymbolError = ""
 				return m, cmd
 			}
 			if m.MenuSel == 1 {
@@ -96,29 +96,22 @@ func (m model) handleMenuKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		case "enter":
 			sym := strings.ToLower(strings.TrimSpace(m.AddInput))
 			if sym != "" && len(m.symbols) < getMaxSymbols() {
-				m.symbols = append(m.symbols, sym)
-				m.MenuScreen = ""
-				if m.charts == nil {
-					m.charts = make(map[string]*tslc.Model)
-				}
-				if m.klines == nil {
-					m.klines = make(map[string][]*binance.Kline)
-				}
-				m.ensureCharts()
-				_ = m.saveSymbolsConfig()
-				return m, tea.Batch(fetchKlinesCmd(sym), waitForPrice, waitForError)
+				// Require server to confirm symbol exists and is tradeable before adding
+				return m, tea.Batch(checkSymbolCmd(sym), waitForPrice, waitForError)
 			}
 			return m, cmd
 		case "esc":
 			m.MenuScreen = "menu"
 			return m, cmd
 		case "backspace":
+			m.AddSymbolError = ""
 			if len(m.AddInput) > 0 {
 				m.AddInput = m.AddInput[:len(m.AddInput)-1]
 			}
 			return m, cmd
 		default:
 			if len(key) == 1 && (key >= "a" && key <= "z" || key >= "A" && key <= "Z" || key >= "0" && key <= "9") {
+				m.AddSymbolError = ""
 				m.AddInput += strings.ToLower(key)
 			}
 			return m, cmd
@@ -237,6 +230,9 @@ func (m model) menuView(contentW, contentH int) string {
 			inner += "\n" + metaStyle.Render("(max " + strconv.Itoa(getMaxSymbols()) + " symbols)")
 		}
 		inner += "\n" + menuItemStyle.Render("Symbol (e.g. btcusdt): "+m.AddInput+"_")
+		if m.AddSymbolError != "" {
+			inner += "\n" + statusErrorStyle.Render(m.AddSymbolError)
+		}
 		inner += "\n\n" + metaStyle.Render("Enter add · Esc back")
 	case "delete":
 		inner = menuTitleStyle.Render("Delete crypto")
