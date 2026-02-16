@@ -23,7 +23,7 @@ Terminal UI for tracking crypto prices and candlestick charts. Real-time spot da
 
 ```bash
 git clone https://github.com/theoldzoom/gopto.git
-cd crypto-tracker
+cd gopto
 go build -o gopto .
 sudo install -m 755 gopto /usr/local/bin/gopto
 ```
@@ -32,7 +32,7 @@ sudo install -m 755 gopto /usr/local/bin/gopto
 
 ```bash
 git clone https://github.com/theoldzoom/gopto.git
-cd crypto-tracker
+cd gopto
 make install     # build and install to /usr/local/bin/gopto
 ```
 
