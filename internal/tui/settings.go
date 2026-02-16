@@ -1,0 +1,273 @@
+/*
+Copyright © 2026 Zoom theoldzoom@proton.me
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+*/
+package tui
+
+import (
+	"strconv"
+	"strings"
+	"time"
+
+	"gopto/config"
+
+	"github.com/spf13/viper"
+)
+
+type settingRow struct {
+	key     string
+	label   string
+	kind    string
+	example string
+}
+
+var settingRows = []settingRow{
+	{"kline_interval", "Kline interval", "string", "1m, 3m, 5m, 15m, 1h"},
+	{"kline_limit", "Kline limit", "int", "60"},
+	{"x_axis_steps", "X axis steps", "int", "5"},
+	{"y_axis_steps", "Y axis steps", "int", "4"},
+	{"kline_refresh_interval_sec", "Kline refresh (sec)", "int", "60"},
+	{"redraw_interval_sec", "Redraw interval (sec)", "int", "1"},
+	{"stale_threshold_sec", "Stale threshold (sec)", "int", "30"},
+	{"reconnect_delay_sec", "Reconnect delay (sec)", "int", "5"},
+	{"max_symbols", "Max symbols", "int", "4"},
+	{"menu_key", "Menu key", "string", "m"},
+}
+
+func getSettingValueString(i int) string {
+	if i < 0 || i >= len(settingRows) {
+		return ""
+	}
+	r := settingRows[i]
+	switch r.kind {
+	case "string":
+		return viper.GetString("settings." + r.key)
+	case "int":
+		return strconv.Itoa(viper.GetInt("settings." + r.key))
+	default:
+		return ""
+	}
+}
+
+func buildSettingsMap() map[string]interface{} {
+	m := make(map[string]interface{})
+	for _, r := range settingRows {
+		switch r.kind {
+		case "string":
+			s := viper.GetString("settings." + r.key)
+			if s == "" {
+				s = settingDefaultString(r.key)
+			}
+			m[r.key] = s
+		case "int":
+			n := viper.GetInt("settings." + r.key)
+			if n <= 0 {
+				n = settingDefaultInt(r.key)
+			}
+			m[r.key] = n
+		}
+	}
+	return m
+}
+
+func settingDefaultString(key string) string {
+	switch key {
+	case "kline_interval":
+		return "1m"
+	case "menu_key":
+		return "m"
+	}
+	return ""
+}
+
+func settingDefaultInt(key string) int {
+	switch key {
+	case "kline_limit":
+		return 60
+	case "x_axis_steps":
+		return 6
+	case "y_axis_steps":
+		return 2
+	case "kline_refresh_interval_sec":
+		return 60
+	case "redraw_interval_sec":
+		return 1
+	case "stale_threshold_sec":
+		return 15
+	case "reconnect_delay_sec":
+		return 5
+	case "max_symbols":
+		return 4
+	}
+	return 0
+}
+
+func applySettingValue(i int, valueStr string) error {
+	if i < 0 || i >= len(settingRows) {
+		return nil
+	}
+	r := settingRows[i]
+	valueStr = strings.TrimSpace(valueStr)
+	if valueStr == "" {
+		return nil
+	}
+	switch r.kind {
+	case "string":
+		if r.key == "menu_key" {
+			valueStr = strings.ToLower(valueStr)
+			if valueStr != "" {
+				valueStr = valueStr[:1]
+			}
+		}
+		viper.Set("settings."+r.key, valueStr)
+	case "int":
+		n, err := strconv.Atoi(valueStr)
+		if err != nil || n <= 0 {
+			return nil
+		}
+		if r.key == "max_symbols" && n > 4 {
+			n = 4
+		}
+		viper.Set("settings."+r.key, n)
+	}
+	path, err := config.DefaultUserConfigPath()
+	if err != nil {
+		return err
+	}
+	cfg, _ := config.ReadConfig(path)
+	if cfg == nil {
+		cfg = make(map[string]interface{})
+	}
+	cfg["settings"] = buildSettingsMap()
+	return config.WriteConfig(path, cfg)
+}
+
+func getKlineInterval() string {
+	s := viper.GetString("settings.kline_interval")
+	if s == "" {
+		return "1m"
+	}
+	return s
+}
+
+func getKlineLimit() int {
+	n := viper.GetInt("settings.kline_limit")
+	if n <= 0 {
+		return 60
+	}
+	return n
+}
+
+func getXAxisSteps() int {
+	n := viper.GetInt("settings.x_axis_steps")
+	if n <= 0 {
+		return 6
+	}
+	return n
+}
+
+func getYAxisSteps() int {
+	n := viper.GetInt("settings.y_axis_steps")
+	if n <= 0 {
+		return 2
+	}
+	return n
+}
+
+func getKlineRefreshInterval() time.Duration {
+	sec := viper.GetInt("settings.kline_refresh_interval_sec")
+	if sec <= 0 {
+		sec = 60
+	}
+	return time.Duration(sec) * time.Second
+}
+
+func getRedrawInterval() time.Duration {
+	sec := viper.GetInt("settings.redraw_interval_sec")
+	if sec <= 0 {
+		sec = 1
+	}
+	return time.Duration(sec) * time.Second
+}
+
+func getStaleThreshold() time.Duration {
+	sec := viper.GetInt("settings.stale_threshold_sec")
+	if sec <= 0 {
+		sec = 15
+	}
+	return time.Duration(sec) * time.Second
+}
+
+func getMaxSymbols() int {
+	n := viper.GetInt("settings.max_symbols")
+	if n <= 0 {
+		return 4
+	}
+	if n > 8 {
+		return 8
+	}
+	return n
+}
+
+func getMenuKey() string {
+	s := viper.GetString("settings.menu_key")
+	if s == "" {
+		return "m"
+	}
+	return strings.ToLower(s[:1])
+}
+
+func getKlineIntervalMs() int64 {
+	s := strings.ToLower(getKlineInterval())
+	switch s {
+	case "1m":
+		return 60 * 1000
+	case "3m":
+		return 3 * 60 * 1000
+	case "5m":
+		return 5 * 60 * 1000
+	case "15m":
+		return 15 * 60 * 1000
+	case "30m":
+		return 30 * 60 * 1000
+	case "1h":
+		return 60 * 60 * 1000
+	case "2h":
+		return 2 * 60 * 60 * 1000
+	case "4h":
+		return 4 * 60 * 60 * 1000
+	case "1d":
+		return 24 * 60 * 60 * 1000
+	default:
+		if strings.HasSuffix(s, "m") {
+			n, _ := strconv.ParseInt(s[:len(s)-1], 10, 64)
+			if n > 0 {
+				return n * 60 * 1000
+			}
+		}
+		if strings.HasSuffix(s, "h") {
+			n, _ := strconv.ParseInt(s[:len(s)-1], 10, 64)
+			if n > 0 {
+				return n * 60 * 60 * 1000
+			}
+		}
+		return 60 * 1000
+	}
+}

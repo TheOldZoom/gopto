@@ -1,2 +1,14 @@
 binance:
   symbols: "BTCUSDT,ETHUSDT"
+
+settings:
+  kline_interval: "1m"
+  kline_limit: 60
+  x_axis_steps: 6
+  y_axis_steps: 2
+  kline_refresh_interval_sec: 60
+  redraw_interval_sec: 1
+  stale_threshold_sec: 15
+  reconnect_delay_sec: 5
+  max_symbols: 4
+  menu_key: "m"

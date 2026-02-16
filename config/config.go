@@ -30,8 +30,6 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-const maxSymbols = 4
-
 func DefaultUserConfigPath() (string, error) {
 	home, err := os.UserHomeDir()
 	if err != nil {
@@ -40,7 +38,32 @@ func DefaultUserConfigPath() (string, error) {
 	return filepath.Join(home, ".config", "gopto", "config.yaml"), nil
 }
 
-func WriteSymbols(path string, symbols []string) error {
+func ReadConfig(path string) (map[string]interface{}, error) {
+	cfg := make(map[string]interface{})
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return cfg, err
+	}
+	if err := yaml.Unmarshal(data, &cfg); err != nil {
+		return nil, err
+	}
+	return cfg, nil
+}
+
+func WriteConfig(path string, cfg map[string]interface{}) error {
+	out, err := yaml.Marshal(cfg)
+	if err != nil {
+		return err
+	}
+	_ = os.MkdirAll(filepath.Dir(path), 0o755)
+	return os.WriteFile(path, out, 0o600)
+}
+
+
+func WriteSymbols(path string, symbols []string, maxSymbols int) error {
+	if maxSymbols <= 0 {
+		maxSymbols = 4
+	}
 	if len(symbols) > maxSymbols {
 		symbols = symbols[:maxSymbols]
 	}

@@ -33,10 +33,16 @@ import (
 	"github.com/spf13/viper"
 )
 
-const reconnectDelay = 3 * time.Second
-
 var MarketChannel = make(chan *binance.WsMarketStatEvent, 100)
 var ErrorChannel = make(chan error, 10)
+
+func reconnectDelayFromConfig() time.Duration {
+	sec := viper.GetInt("settings.reconnect_delay_sec")
+	if sec <= 0 {
+		sec = 5
+	}
+	return time.Duration(sec) * time.Second
+}
 
 func GetSymbols() Symbols {
 	symbolsStr := viper.GetString("binance.symbols")
@@ -68,11 +74,8 @@ func StreamMarket(symbols Symbols) {
 			}
 		}
 		doneC, stopC, err := binance.WsCombinedMarketStatServe(symbols, handler, errHandler)
+		reconnectDelay := reconnectDelayFromConfig()
 		if err != nil {
-			select {
-			case ErrorChannel <- err:
-			default:
-			}
 			select {
 			case <-sigChan:
 				return

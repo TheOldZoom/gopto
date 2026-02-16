@@ -57,8 +57,6 @@ func priceLabelFormatter() linechart.LabelFormatter {
 	}
 }
 
-const klineIntervalMs = 60 * 1000
-
 func (m model) ensureCharts() {
 	if m.charts == nil {
 		return
@@ -72,7 +70,7 @@ func (m model) ensureCharts() {
 	if gridH < 4 {
 		gridH = contentH
 	}
-	symbolsToShow, n := limitSymbols(m.symbols, 4)
+	symbolsToShow, n := limitSymbols(m.symbols, getMaxSymbols())
 	if n == 0 {
 		return
 	}
@@ -86,7 +84,7 @@ func (m model) ensureCharts() {
 	}
 	for i, sym := range symbolsToShow {
 		panelWidth := panelW
-		if n == 3 && i == 2 {
+		if n%2 == 1 && i == n-1 {
 			panelWidth = panelW * 2
 		}
 		chartW := panelWidth - borderPaddingW
@@ -101,7 +99,7 @@ func (m model) ensureCharts() {
 		ch := tslc.New(chartW, chartH,
 			tslc.WithXLabelFormatter(klineTimeFormatter()),
 			tslc.WithYLabelFormatter(priceLabelFormatter()),
-			tslc.WithXYSteps(6, 2))
+			tslc.WithXYSteps(getXAxisSteps(), getYAxisSteps()))
 		m.charts[sym] = &ch
 		m.fillCandleChart(sym)
 	}
@@ -112,9 +110,10 @@ func (m model) ensureCurrentCandle(sym string, lastPriceStr string) {
 	if len(klines) == 0 {
 		return
 	}
+	intervalMs := getKlineIntervalMs()
 	nowMs := time.Now().UnixMilli()
 	last := klines[len(klines)-1]
-	nextCandleStart := last.OpenTime + klineIntervalMs
+	nextCandleStart := last.OpenTime + intervalMs
 	if nowMs < nextCandleStart {
 		return
 	}
@@ -124,10 +123,10 @@ func (m model) ensureCurrentCandle(sym string, lastPriceStr string) {
 		High:      lastPriceStr,
 		Low:       lastPriceStr,
 		Close:     lastPriceStr,
-		CloseTime: nextCandleStart + klineIntervalMs - 1,
+		CloseTime: nextCandleStart + intervalMs - 1,
 	}
 	m.klines[sym] = append(m.klines[sym], newK)
-	if len(m.klines[sym]) > klineLimit {
+	if len(m.klines[sym]) > getKlineLimit() {
 		m.klines[sym] = m.klines[sym][1:]
 	}
 }

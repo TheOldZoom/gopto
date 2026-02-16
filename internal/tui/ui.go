@@ -65,11 +65,6 @@ var keybindStyle = lipgloss.NewStyle().
 	Foreground(lipgloss.Color("241")).
 	Padding(0, 0, 0, 1)
 
-const klineInterval = "1m"
-const klineLimit = 60
-const klineRefreshInterval = 60 * time.Second
-const redrawInterval = time.Second
-
 type KlinesLoadedMsg struct {
 	Symbol string
 	Klines []*binance.Kline
@@ -81,21 +76,22 @@ type redrawTick struct{}
 
 type ConnectionErrorMsg struct{ Err error }
 
-const connectionStaleThreshold = 3 * time.Second
-
 type model struct {
-	symbols       crypto.Symbols
-	prices        map[string]*binance.WsMarketStatEvent
-	charts        map[string]*tslc.Model
-	klines        map[string][]*binance.Kline
-	Width         int
-	Height        int
-	LastError     string
-	LastSuccessAt time.Time
-	MenuScreen    string
-	MenuSel       int
-	AddInput      string
-	DeleteSel     int
+	symbols         crypto.Symbols
+	prices          map[string]*binance.WsMarketStatEvent
+	charts          map[string]*tslc.Model
+	klines          map[string][]*binance.Kline
+	Width           int
+	Height          int
+	LastError       string
+	LastSuccessAt   time.Time
+	MenuScreen      string
+	MenuSel         int
+	AddInput        string
+	DeleteSel       int
+	SettingsSel     int
+	SettingsEditing int
+	SettingsEditBuf string
 }
 
 func waitForError() tea.Msg {
@@ -118,21 +114,21 @@ func waitForPrice() tea.Msg {
 
 func fetchKlinesCmd(symbol string) tea.Cmd {
 	return func() tea.Msg {
-		klines, err := crypto.FetchKlines(context.Background(), symbol, klineInterval, klineLimit)
+		klines, err := crypto.FetchKlines(context.Background(), symbol, getKlineInterval(), getKlineLimit())
 		return KlinesLoadedMsg{Symbol: symbol, Klines: klines, Err: err}
 	}
 }
 
 func refreshKlinesTickCmd() tea.Cmd {
-	return tea.Tick(klineRefreshInterval, func(t time.Time) tea.Msg { return refreshKlinesTick{} })
+	return tea.Tick(getKlineRefreshInterval(), func(t time.Time) tea.Msg { return refreshKlinesTick{} })
 }
 
 func redrawTickCmd() tea.Cmd {
-	return tea.Tick(redrawInterval, func(time.Time) tea.Msg { return redrawTick{} })
+	return tea.Tick(getRedrawInterval(), func(time.Time) tea.Msg { return redrawTick{} })
 }
 
 func (m model) refreshKlinesCmds() []tea.Cmd {
-	symbolsToShow, n := limitSymbols(m.symbols, 4)
+	symbolsToShow, n := limitSymbols(m.symbols, getMaxSymbols())
 	cmds := make([]tea.Cmd, 0, n+1)
 	for i := 0; i < n; i++ {
 		cmds = append(cmds, fetchKlinesCmd(symbolsToShow[i]))
@@ -150,6 +146,7 @@ func (m model) Init() tea.Cmd {
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case *binance.WsMarketStatEvent:
+		reconnecting := m.LastError != ""
 		m.LastError = ""
 		m.LastSuccessAt = time.Now()
 		if m.prices == nil {
@@ -157,6 +154,9 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		m.prices[msg.Symbol] = msg
 		m.updateLastCandleFromPrice(msg.Symbol, msg.LastPrice)
+		if reconnecting {
+			return m, tea.Batch(append([]tea.Cmd{waitForPrice, waitForError}, m.refreshKlinesCmds()...)...)
+		}
 		return m, tea.Batch(waitForPrice, waitForError)
 	case ConnectionErrorMsg:
 		if msg.Err != nil {
@@ -166,7 +166,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case refreshKlinesTick:
 		return m, tea.Batch(append(m.refreshKlinesCmds(), waitForPrice, waitForError)...)
 	case redrawTick:
-		symbolsToShow, n := limitSymbols(m.symbols, 4)
+		symbolsToShow, n := limitSymbols(m.symbols, getMaxSymbols())
 		for i := 0; i < n; i++ {
 			sym := symbolsToShow[i]
 			if klines := m.klines[sym]; len(klines) > 0 {
@@ -180,6 +180,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.LastError = "disconnected"
 			return m, tea.Batch(waitForPrice, waitForError)
 		}
+		reconnecting := m.LastError != ""
 		m.LastError = ""
 		m.LastSuccessAt = time.Now()
 		if m.klines == nil {
@@ -187,13 +188,16 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		m.klines[msg.Symbol] = msg.Klines
 		m.fillCandleChart(msg.Symbol)
+		if reconnecting {
+			return m, tea.Batch(append([]tea.Cmd{waitForPrice, waitForError}, m.refreshKlinesCmds()...)...)
+		}
 		return m, tea.Batch(waitForPrice, waitForError)
 	case tea.KeyMsg:
 		if m.MenuScreen != "" {
 			return m.handleMenuKey(msg)
 		}
 		switch msg.String() {
-		case "a":
+		case getMenuKey():
 			m.MenuScreen = "menu"
 			m.MenuSel = 0
 			return m, tea.Batch(waitForPrice, waitForError)
@@ -220,7 +224,7 @@ func (m model) View() tea.View {
 		gridH = contentH
 	}
 
-	symbolsToShow, n := limitSymbols(m.symbols, 4)
+	symbolsToShow, n := limitSymbols(m.symbols, getMaxSymbols())
 	var gridBody string
 	if n == 0 {
 		gridBody = "(no symbols)"
@@ -232,7 +236,7 @@ func (m model) View() tea.View {
 		for i := 0; i < n; i++ {
 			sym := symbolsToShow[i]
 			width := panelW
-			if n == 3 && i == 2 {
+			if n%2 == 1 && i == n-1 {
 				width = panelW * 2
 			}
 			style := newPanelStyle(width, panelH)

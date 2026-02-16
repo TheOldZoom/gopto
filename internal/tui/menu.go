@@ -22,6 +22,7 @@ THE SOFTWARE.
 package tui
 
 import (
+	"strconv"
 	"strings"
 
 	"gopto/config"
@@ -50,10 +51,10 @@ func (m model) handleMenuKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case "menu":
 		switch key {
 		case "up", "k":
-			m.MenuSel = (m.MenuSel - 1 + 2) % 2
+			m.MenuSel = (m.MenuSel - 1 + 3) % 3
 			return m, cmd
 		case "down", "j":
-			m.MenuSel = (m.MenuSel + 1) % 2
+			m.MenuSel = (m.MenuSel + 1) % 3
 			return m, cmd
 		case "enter", " ":
 			if m.MenuSel == 0 {
@@ -61,11 +62,17 @@ func (m model) handleMenuKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 				m.AddInput = ""
 				return m, cmd
 			}
-			m.MenuScreen = "delete"
-			m.DeleteSel = 0
-			if len(m.symbols) > 0 && m.DeleteSel >= len(m.symbols) {
-				m.DeleteSel = len(m.symbols) - 1
+			if m.MenuSel == 1 {
+				m.MenuScreen = "delete"
+				m.DeleteSel = 0
+				if len(m.symbols) > 0 && m.DeleteSel >= len(m.symbols) {
+					m.DeleteSel = len(m.symbols) - 1
+				}
+				return m, cmd
 			}
+			m.MenuScreen = "settings"
+			m.SettingsSel = 0
+			m.SettingsEditing = -1
 			return m, cmd
 		case "esc":
 			m.MenuScreen = ""
@@ -75,7 +82,7 @@ func (m model) handleMenuKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		switch key {
 		case "enter":
 			sym := strings.ToLower(strings.TrimSpace(m.AddInput))
-			if sym != "" && len(m.symbols) < 4 {
+			if sym != "" && len(m.symbols) < getMaxSymbols() {
 				m.symbols = append(m.symbols, sym)
 				m.MenuScreen = ""
 				if m.charts == nil {
@@ -101,6 +108,46 @@ func (m model) handleMenuKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			if len(key) == 1 && (key >= "a" && key <= "z" || key >= "A" && key <= "Z" || key >= "0" && key <= "9") {
 				m.AddInput += strings.ToLower(key)
 			}
+			return m, cmd
+		}
+	case "settings":
+		numSettings := len(settingRows)
+		if m.SettingsEditing >= 0 {
+			switch key {
+			case "enter":
+				_ = applySettingValue(m.SettingsEditing, m.SettingsEditBuf)
+				m.SettingsEditing = -1
+				m.SettingsEditBuf = ""
+				return m, cmd
+			case "esc":
+				m.SettingsEditing = -1
+				m.SettingsEditBuf = ""
+				return m, cmd
+			case "backspace":
+				if len(m.SettingsEditBuf) > 0 {
+					m.SettingsEditBuf = m.SettingsEditBuf[:len(m.SettingsEditBuf)-1]
+				}
+				return m, cmd
+			default:
+				if len(key) == 1 {
+					m.SettingsEditBuf += key
+				}
+				return m, cmd
+			}
+		}
+		switch key {
+		case "up", "k":
+			m.SettingsSel = (m.SettingsSel - 1 + numSettings) % numSettings
+			return m, cmd
+		case "down", "j":
+			m.SettingsSel = (m.SettingsSel + 1) % numSettings
+			return m, cmd
+		case "enter", " ":
+			m.SettingsEditing = m.SettingsSel
+			m.SettingsEditBuf = getSettingValueString(m.SettingsSel)
+			return m, cmd
+		case "esc":
+			m.MenuScreen = "menu"
 			return m, cmd
 		}
 	case "delete":
@@ -145,15 +192,15 @@ func (m model) saveSymbolsConfig() error {
 	if err != nil {
 		return err
 	}
-	return config.WriteSymbols(path, m.symbols)
+	return config.WriteSymbols(path, m.symbols, getMaxSymbols())
 }
 
 func (m model) menuView(contentW, contentH int) string {
 	var inner string
 	switch m.MenuScreen {
 	case "menu":
-		inner = menuTitleStyle.Render("Add or remove crypto")
-		opts := []string{"Add crypto", "Delete crypto"}
+		inner = menuTitleStyle.Render("Menu")
+		opts := []string{"Add crypto", "Delete crypto", "Settings"}
 		for i, opt := range opts {
 			if i == m.MenuSel {
 				inner += "\n" + menuItemSelectedStyle.Render("> "+opt)
@@ -164,8 +211,8 @@ func (m model) menuView(contentW, contentH int) string {
 		inner += "\n\n" + metaStyle.Render("↑/k ↓/j select · Enter confirm · Esc back")
 	case "add":
 		inner = menuTitleStyle.Render("Add crypto")
-		if len(m.symbols) >= 4 {
-			inner += "\n" + metaStyle.Render("(max 4 symbols)")
+		if len(m.symbols) >= getMaxSymbols() {
+			inner += "\n" + metaStyle.Render("(max " + strconv.Itoa(getMaxSymbols()) + " symbols)")
 		}
 		inner += "\n" + menuItemStyle.Render("Symbol (e.g. btcusdt): "+m.AddInput+"_")
 		inner += "\n\n" + metaStyle.Render("Enter add · Esc back")
@@ -184,6 +231,33 @@ func (m model) menuView(contentW, contentH int) string {
 			}
 		}
 		inner += "\n\n" + metaStyle.Render("↑/k ↓/j select · Enter delete · Esc back")
+	case "settings":
+		inner = menuTitleStyle.Render("Settings")
+		for i := range settingRows {
+			r := &settingRows[i]
+			label := r.label
+			if r.example != "" {
+				label += " (e.g. " + r.example + ")"
+			}
+			label += ": "
+			var val string
+			if m.SettingsEditing == i {
+				val = m.SettingsEditBuf + "_"
+			} else {
+				val = getSettingValueString(i)
+			}
+			line := label + val
+			if i == m.SettingsSel {
+				inner += "\n" + menuItemSelectedStyle.Render("> "+line)
+			} else {
+				inner += "\n" + menuItemStyle.Render("  "+line)
+			}
+		}
+		if m.SettingsEditing >= 0 {
+			inner += "\n\n" + metaStyle.Render("Enter save · Esc cancel")
+		} else {
+			inner += "\n\n" + metaStyle.Render("↑/k ↓/j select · Enter edit · Esc back")
+		}
 	default:
 		return ""
 	}
@@ -191,7 +265,7 @@ func (m model) menuView(contentW, contentH int) string {
 		Border(lipgloss.RoundedBorder()).
 		BorderForeground(lipgloss.Color("62")).
 		Padding(1, 2).
-		Width(36).
+		Width(64).
 		Render(inner)
 	return lipgloss.Place(contentW, contentH, lipgloss.Center, lipgloss.Center, box)
 }

@@ -57,10 +57,13 @@ func gridLayout(n int) (cols, rows int) {
 		return 1, 1
 	case 2:
 		return 2, 1
-	case 3, 4:
-		return 2, 2
 	default:
-		return 1, 1
+		cols = 2
+		rows = (n + 1) / 2
+		if rows < 1 {
+			rows = 1
+		}
+		return cols, rows
 	}
 }
 
@@ -120,12 +123,12 @@ func buildGrid(panels []string, cols, numRows int) string {
 }
 
 func keybindLine() string {
-	line := "a Add/remove crypto · q Quit"
+	line := getMenuKey() + " Menu · q Quit"
 	return keybindStyle.Render(line)
 }
 
 func (m model) statusLine(contentW int) string {
-	disconnected := m.LastError != "" || time.Since(m.LastSuccessAt) > connectionStaleThreshold
+	disconnected := m.LastError != "" || time.Since(m.LastSuccessAt) > getStaleThreshold()
 	if disconnected {
 		return lipgloss.Place(contentW, 1, lipgloss.Right, lipgloss.Top, statusErrorStyle.Render("⚠ Disconnected"))
 	}
