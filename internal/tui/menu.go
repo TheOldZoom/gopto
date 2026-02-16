@@ -49,12 +49,13 @@ func (m model) handleMenuKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	cmd := tea.Batch(waitForPrice, waitForError)
 	switch m.MenuScreen {
 	case "menu":
+		menuOpts := 5
 		switch key {
 		case "up", "k":
-			m.MenuSel = (m.MenuSel - 1 + 3) % 3
+			m.MenuSel = (m.MenuSel - 1 + menuOpts) % menuOpts
 			return m, cmd
 		case "down", "j":
-			m.MenuSel = (m.MenuSel + 1) % 3
+			m.MenuSel = (m.MenuSel + 1) % menuOpts
 			return m, cmd
 		case "enter", " ":
 			if m.MenuSel == 0 {
@@ -70,10 +71,22 @@ func (m model) handleMenuKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 				}
 				return m, cmd
 			}
-			m.MenuScreen = "settings"
-			m.SettingsSel = 0
-			m.SettingsEditing = -1
-			return m, cmd
+			if m.MenuSel == 2 {
+				m.MenuScreen = "settings"
+				m.SettingsSel = 0
+				m.SettingsEditing = -1
+				return m, cmd
+			}
+			if m.MenuSel == 3 {
+				m.MenuScreen = "configpath"
+				return m, cmd
+			}
+			_ = resetSettingsToDefaults()
+			m.MenuScreen = ""
+			if m.charts != nil {
+				m.charts = make(map[string]*tslc.Model)
+			}
+			return m, tea.Batch(append([]tea.Cmd{waitForPrice, waitForError}, m.refreshKlinesCmds()...)...)
 		case "esc":
 			m.MenuScreen = ""
 			return m, cmd
@@ -154,6 +167,11 @@ func (m model) handleMenuKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.MenuScreen = "menu"
 			return m, cmd
 		}
+	case "configpath":
+		if key == "esc" {
+			m.MenuScreen = "menu"
+		}
+		return m, cmd
 	case "delete":
 		n := len(m.symbols)
 		if n == 0 {
@@ -204,7 +222,7 @@ func (m model) menuView(contentW, contentH int) string {
 	switch m.MenuScreen {
 	case "menu":
 		inner = menuTitleStyle.Render("Menu")
-		opts := []string{"Add crypto", "Delete crypto", "Settings"}
+		opts := []string{"Add crypto", "Delete crypto", "Settings", "Config path", "Reset to defaults"}
 		for i, opt := range opts {
 			if i == m.MenuSel {
 				inner += "\n" + menuItemSelectedStyle.Render("> "+opt)
@@ -235,6 +253,15 @@ func (m model) menuView(contentW, contentH int) string {
 			}
 		}
 		inner += "\n\n" + metaStyle.Render("↑/k ↓/j select · Enter delete · Esc back")
+	case "configpath":
+		inner = menuTitleStyle.Render("Config path")
+		path, err := config.DefaultUserConfigPath()
+		if err != nil {
+			inner += "\n" + menuItemStyle.Render(err.Error())
+		} else {
+			inner += "\n" + menuItemStyle.Render(path)
+		}
+		inner += "\n\n" + metaStyle.Render("Esc back")
 	case "settings":
 		inner = menuTitleStyle.Render("Settings")
 		for i := range settingRows {

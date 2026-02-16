@@ -92,6 +92,11 @@ type model struct {
 	SettingsSel     int
 	SettingsEditing int
 	SettingsEditBuf string
+	FocusedSymbol          string
+	GridSel                int
+	GridSelVisible         bool
+	FocusedIntervalEditing bool
+	FocusedIntervalBuf     string
 }
 
 func waitForError() tea.Msg {
@@ -114,7 +119,7 @@ func waitForPrice() tea.Msg {
 
 func fetchKlinesCmd(symbol string) tea.Cmd {
 	return func() tea.Msg {
-		klines, err := crypto.FetchKlines(context.Background(), symbol, getKlineInterval(), getKlineLimit())
+		klines, err := crypto.FetchKlines(context.Background(), symbol, getKlineIntervalForSymbol(symbol), getKlineLimit())
 		return KlinesLoadedMsg{Symbol: symbol, Klines: klines, Err: err}
 	}
 }
@@ -160,7 +165,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, tea.Batch(waitForPrice, waitForError)
 	case ConnectionErrorMsg:
 		if msg.Err != nil {
-			m.LastError = "disconnected"
+			m.LastError = msg.Err.Error()
 		}
 		return m, tea.Batch(waitForPrice, waitForError)
 	case refreshKlinesTick:
@@ -177,7 +182,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, tea.Batch(redrawTickCmd(), waitForPrice, waitForError)
 	case KlinesLoadedMsg:
 		if msg.Err != nil {
-			m.LastError = "disconnected"
+			m.LastError = msg.Err.Error()
 			return m, tea.Batch(waitForPrice, waitForError)
 		}
 		reconnecting := m.LastError != ""
@@ -197,6 +202,33 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.MenuScreen != "" {
 			return m.handleMenuKey(msg)
 		}
+		symbolsToShow, n := limitSymbols(m.symbols, getMaxSymbols())
+		if m.FocusedSymbol != "" && m.FocusedIntervalEditing {
+			switch msg.String() {
+			case "enter":
+				_ = applySymbolInterval(m.FocusedSymbol, m.FocusedIntervalBuf)
+				m.FocusedIntervalEditing = false
+				m.FocusedIntervalBuf = ""
+				if m.charts != nil && m.charts[m.FocusedSymbol] != nil {
+					delete(m.charts, m.FocusedSymbol)
+				}
+				return m, tea.Batch(fetchKlinesCmd(m.FocusedSymbol), waitForPrice, waitForError)
+			case "esc":
+				m.FocusedIntervalEditing = false
+				m.FocusedIntervalBuf = ""
+				return m, tea.Batch(waitForPrice, waitForError)
+			case "backspace":
+				if len(m.FocusedIntervalBuf) > 0 {
+					m.FocusedIntervalBuf = m.FocusedIntervalBuf[:len(m.FocusedIntervalBuf)-1]
+				}
+				return m, tea.Batch(waitForPrice, waitForError)
+			default:
+				if len(msg.String()) == 1 {
+					m.FocusedIntervalBuf += msg.String()
+				}
+				return m, tea.Batch(waitForPrice, waitForError)
+			}
+		}
 		switch msg.String() {
 		case getMenuKey():
 			m.MenuScreen = "menu"
@@ -204,6 +236,68 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, tea.Batch(waitForPrice, waitForError)
 		case "q", "ctrl+c":
 			return m, tea.Quit
+		case "f", "enter":
+			if m.FocusedSymbol != "" {
+				m.FocusedSymbol = ""
+				m.FocusedIntervalEditing = false
+				m.FocusedIntervalBuf = ""
+				m.GridSelVisible = false
+				m.ensureCharts()
+				return m, tea.Batch(waitForPrice, waitForError)
+			}
+			if n > 0 {
+				if m.GridSel >= n {
+					m.GridSel = n - 1
+				}
+				m.GridSelVisible = true
+				m.FocusedSymbol = symbolsToShow[m.GridSel]
+				m.ensureCharts()
+				return m, tea.Batch(waitForPrice, waitForError)
+			}
+			return m, tea.Batch(waitForPrice, waitForError)
+		case "i":
+			if m.FocusedSymbol != "" && !m.FocusedIntervalEditing {
+				m.FocusedIntervalEditing = true
+				m.FocusedIntervalBuf = getKlineIntervalForSymbol(m.FocusedSymbol)
+			}
+			return m, tea.Batch(waitForPrice, waitForError)
+		case "esc":
+			if m.FocusedSymbol != "" {
+				m.FocusedSymbol = ""
+				m.FocusedIntervalEditing = false
+				m.FocusedIntervalBuf = ""
+				m.GridSelVisible = false
+				m.ensureCharts()
+				return m, tea.Batch(waitForPrice, waitForError)
+			}
+			if n > 0 {
+				m.GridSelVisible = false
+			}
+			return m, tea.Batch(waitForPrice, waitForError)
+		case "up", "k":
+			if m.FocusedSymbol == "" && n > 0 {
+				m.GridSel = (m.GridSel - 1 + n) % n
+				m.GridSelVisible = true
+			}
+			return m, tea.Batch(waitForPrice, waitForError)
+		case "down", "j":
+			if m.FocusedSymbol == "" && n > 0 {
+				m.GridSel = (m.GridSel + 1) % n
+				m.GridSelVisible = true
+			}
+			return m, tea.Batch(waitForPrice, waitForError)
+		case "left", "h":
+			if m.FocusedSymbol == "" && n > 0 {
+				m.GridSel = (m.GridSel - 1 + n) % n
+				m.GridSelVisible = true
+			}
+			return m, tea.Batch(waitForPrice, waitForError)
+		case "right", "l":
+			if m.FocusedSymbol == "" && n > 0 {
+				m.GridSel = (m.GridSel + 1) % n
+				m.GridSelVisible = true
+			}
+			return m, tea.Batch(waitForPrice, waitForError)
 		}
 	case tea.WindowSizeMsg:
 		m.Width = msg.Width
@@ -229,10 +323,18 @@ func (m model) View() tea.View {
 	var gridBody string
 	if n == 0 {
 		gridBody = "(no symbols)"
+	} else if m.FocusedSymbol != "" {
+		style := newPanelStyle(contentW, gridH, false)
+		var footer string
+		if m.FocusedIntervalEditing {
+			footer = "Interval: " + m.FocusedIntervalBuf + "_ (Enter save · Esc cancel)"
+		} else {
+			footer = "Interval: " + getKlineIntervalForSymbol(m.FocusedSymbol) + " · i to change"
+		}
+		gridBody = m.renderPanel(style, m.FocusedSymbol, footer)
 	} else {
 		cols, numRows := gridLayout(n)
 		panelW, panelH := panelDimensions(contentW, gridH, cols, numRows)
-
 		panels := make([]string, n)
 		for i := 0; i < n; i++ {
 			sym := symbolsToShow[i]
@@ -240,19 +342,17 @@ func (m model) View() tea.View {
 			if n%2 == 1 && i == n-1 {
 				width = panelW * 2
 			}
-			style := newPanelStyle(width, panelH)
-			panels[i] = m.renderPanel(style, sym)
+			style := newPanelStyle(width, panelH, m.GridSelVisible && i == m.GridSel)
+			panels[i] = m.renderPanel(style, sym, "")
 		}
 		gridBody = buildGrid(panels, cols, numRows)
 	}
 
 	var body string
 	if m.MenuScreen != "" {
-		body = lipgloss.JoinVertical(lipgloss.Left, keybindLine(), m.menuView(contentW, contentH-1))
-	} else if gridH < contentH {
-		body = lipgloss.JoinVertical(lipgloss.Left, keybindLine(), gridBody, m.statusLine(contentW))
+		body = lipgloss.JoinVertical(lipgloss.Left, keybindLine(m), m.menuView(contentW, contentH-1))
 	} else {
-		body = lipgloss.JoinVertical(lipgloss.Left, keybindLine(), gridBody)
+		body = lipgloss.JoinVertical(lipgloss.Left, keybindLine(m), gridBody, m.statusLine(contentW))
 	}
 
 	v := tea.NewView(body)

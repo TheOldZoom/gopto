@@ -79,24 +79,29 @@ func panelDimensions(contentW, contentH, cols, rows int) (panelW, panelH int) {
 	return panelW, panelH
 }
 
-func newPanelStyle(width, height int) lipgloss.Style {
-	return lipgloss.NewStyle().
+func newPanelStyle(width, height int, selected bool) lipgloss.Style {
+	s := lipgloss.NewStyle().
 		Border(lipgloss.DoubleBorder()).
-		BorderForeground(lipgloss.Color("62")).
 		Padding(0, 1).
 		Width(width).
 		Height(height)
+	if selected {
+		s = s.BorderForeground(lipgloss.Color("86")).Bold(true)
+	} else {
+		s = s.BorderForeground(lipgloss.Color("62"))
+	}
+	return s
 }
 
 func (m model) panelHeader(sym string) string {
-	row := titleStyle.Render(sym) + "  " + metaStyle.Render(getKlineInterval()+" OHLC")
+	row := titleStyle.Render(sym) + "  " + metaStyle.Render(getKlineIntervalForSymbol(sym)+" OHLC")
 	if m.prices != nil && m.prices[sym] != nil {
 		row = row + "  " + lastPriceStyle.Render("Last: "+m.prices[sym].LastPrice)
 	}
 	return row
 }
 
-func (m model) renderPanel(style lipgloss.Style, sym string) string {
+func (m model) renderPanel(style lipgloss.Style, sym string, footer string) string {
 	axisHint := metaStyle.Render("Price (left) · Time (bottom)")
 	var inner string
 	if m.charts != nil && m.charts[sym] != nil {
@@ -104,6 +109,9 @@ func (m model) renderPanel(style lipgloss.Style, sym string) string {
 		inner = lipgloss.JoinVertical(lipgloss.Left, header, m.charts[sym].View(), axisHint)
 	} else {
 		inner = lipgloss.JoinVertical(lipgloss.Left, m.panelHeader(sym), "—", axisHint)
+	}
+	if footer != "" {
+		inner = lipgloss.JoinVertical(lipgloss.Left, inner, metaStyle.Render(footer))
 	}
 	return style.Render(inner)
 }
@@ -122,15 +130,49 @@ func buildGrid(panels []string, cols, numRows int) string {
 	return lipgloss.JoinVertical(lipgloss.Left, rowStrings...)
 }
 
-func keybindLine() string {
+func keybindLine(m model) string {
 	line := getMenuKey() + " Menu · q Quit"
+	_, n := limitSymbols(m.symbols, getMaxSymbols())
+	if n > 0 {
+		if m.FocusedSymbol != "" {
+			line += " · f Unfocus"
+			if !m.FocusedIntervalEditing {
+				line += " · i Change interval"
+			} else {
+				line += " · Enter save · Esc cancel"
+			}
+		} else {
+			line += " · ↑↓ select · f Focus"
+			if m.GridSelVisible {
+				line += " · Esc unhighlight"
+			}
+		}
+	}
 	return keybindStyle.Render(line)
+}
+
+func truncateStr(s string, maxLen int) string {
+	if len(s) <= maxLen {
+		return s
+	}
+	if maxLen <= 3 {
+		return s[:maxLen]
+	}
+	return s[:maxLen-3] + "..."
 }
 
 func (m model) statusLine(contentW int) string {
 	disconnected := m.LastError != "" || time.Since(m.LastSuccessAt) > getStaleThreshold()
+	const maxErrLen = 60
 	if disconnected {
-		return lipgloss.Place(contentW, 1, lipgloss.Right, lipgloss.Top, statusErrorStyle.Render("⚠ Disconnected"))
+		line1 := statusErrorStyle.Render("⚠ Disconnected")
+		if m.LastError != "" {
+			errStr := truncateStr(m.LastError, maxErrLen)
+			line2 := metaStyle.Render(errStr)
+			block := lipgloss.JoinVertical(lipgloss.Right, line1, line2)
+			return lipgloss.Place(contentW, 2, lipgloss.Right, lipgloss.Top, block)
+		}
+		return lipgloss.Place(contentW, 1, lipgloss.Right, lipgloss.Top, line1)
 	}
 	return lipgloss.Place(contentW, 1, lipgloss.Right, lipgloss.Top, statusOKStyle.Render("● OK"))
 }

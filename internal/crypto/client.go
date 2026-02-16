@@ -114,11 +114,9 @@ func FetchKlines(ctx context.Context, symbol string, interval string, limit int)
 	client := binance.NewClient("", "")
 	klines, err := client.NewKlinesService().Symbol(symbol).Interval(interval).Limit(limit).Do(ctx)
 	if err != nil {
-		fmt.Printf("failed to fetch klines: %v\n", err)
 		return nil, err
 	}
 	if len(klines) == 0 {
-		fmt.Printf("no klines found for symbol: %s\n", symbol)
 		return nil, fmt.Errorf("no klines found for symbol: %s", symbol)
 	}
 	return klines, nil

@@ -39,13 +39,14 @@ type settingRow struct {
 }
 
 var validKlineIntervals = map[string]bool{
+	"1s": true,
 	"1m": true, "3m": true, "5m": true, "15m": true, "30m": true,
 	"1h": true, "2h": true, "4h": true, "6h": true, "8h": true, "12h": true,
 	"1d": true, "3d": true, "1w": true, "1M": true,
 }
 
 var settingRows = []settingRow{
-	{"kline_interval", "Kline interval", "string", "1m, 3m, 5m, 15m, 30m, 1h, 2h, 4h, 6h, 8h, 12h, 1d, 3d, 1w, 1M"},
+	{"kline_interval", "Kline interval", "string", "1s, 1m, 3m, 5m, 15m, 30m, 1h, 2h, 4h, 6h, 8h, 12h, 1d, 3d, 1w, 1M"},
 	{"kline_limit", "Kline limit", "int", "60"},
 	{"x_axis_steps", "X axis steps", "int", "5"},
 	{"y_axis_steps", "Y axis steps", "int", "4"},
@@ -91,6 +92,38 @@ func buildSettingsMap() map[string]interface{} {
 		}
 	}
 	return m
+}
+
+func buildDefaultSettingsMap() map[string]interface{} {
+	m := make(map[string]interface{})
+	for _, r := range settingRows {
+		switch r.kind {
+		case "string":
+			m[r.key] = settingDefaultString(r.key)
+		case "int":
+			m[r.key] = settingDefaultInt(r.key)
+		}
+	}
+	return m
+}
+
+func resetSettingsToDefaults() error {
+	path, err := config.DefaultUserConfigPath()
+	if err != nil {
+		return err
+	}
+	cfg, _ := config.ReadConfig(path)
+	if cfg == nil {
+		cfg = make(map[string]interface{})
+	}
+	cfg["settings"] = buildDefaultSettingsMap()
+	cfg["symbol_intervals"] = make(map[string]interface{})
+	if err := config.WriteConfig(path, cfg); err != nil {
+		return err
+	}
+	viper.SetConfigFile(path)
+	_ = viper.ReadInConfig()
+	return nil
 }
 
 func settingDefaultString(key string) string {
@@ -224,6 +257,28 @@ func getKlineInterval() string {
 	return s
 }
 
+func getKlineIntervalForSymbol(sym string) string {
+	s := viper.GetString("symbol_intervals." + strings.ToLower(sym))
+	if s != "" {
+		return s
+	}
+	return getKlineInterval()
+}
+
+func applySymbolInterval(sym string, interval string) error {
+	interval = strings.TrimSpace(interval)
+	lower := strings.ToLower(interval)
+	if !validKlineIntervals[lower] && interval != "1M" {
+		return nil
+	}
+	viper.Set("symbol_intervals."+strings.ToLower(sym), interval)
+	path, err := config.DefaultUserConfigPath()
+	if err != nil {
+		return err
+	}
+	return config.WriteSymbolInterval(path, sym, interval)
+}
+
 func getKlineLimit() int {
 	n := viper.GetInt("settings.kline_limit")
 	if n <= 0 {
@@ -309,13 +364,22 @@ func getMenuKey() string {
 	return strings.ToLower(s[:1])
 }
 
+func getKlineIntervalMsForSymbol(sym string) int64 {
+	return intervalToMs(getKlineIntervalForSymbol(sym))
+}
+
 func getKlineIntervalMs() int64 {
-	raw := getKlineInterval()
+	return intervalToMs(getKlineInterval())
+}
+
+func intervalToMs(raw string) int64 {
 	if raw == "1M" {
 		return 30 * 24 * 60 * 60 * 1000
 	}
 	s := strings.ToLower(raw)
 	switch s {
+	case "1s":
+		return 1000
 	case "1m":
 		return 60 * 1000
 	case "3m":

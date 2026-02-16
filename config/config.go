@@ -59,6 +59,24 @@ func WriteConfig(path string, cfg map[string]interface{}) error {
 	return os.WriteFile(path, out, 0o600)
 }
 
+func WriteSymbolInterval(path string, symbol string, interval string) error {
+	cfg := make(map[string]interface{})
+	if data, err := os.ReadFile(path); err == nil {
+		if err := yaml.Unmarshal(data, &cfg); err != nil {
+			return err
+		}
+	}
+	var si map[string]interface{}
+	if v := cfg["symbol_intervals"]; v != nil {
+		si, _ = v.(map[string]interface{})
+	}
+	if si == nil {
+		si = make(map[string]interface{})
+	}
+	si[strings.ToLower(symbol)] = interval
+	cfg["symbol_intervals"] = si
+	return WriteConfig(path, cfg)
+}
 
 func WriteSymbols(path string, symbols []string, maxSymbols int) error {
 	if maxSymbols <= 0 {

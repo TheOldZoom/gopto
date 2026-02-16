@@ -74,18 +74,29 @@ func (m model) ensureCharts() {
 	if n == 0 {
 		return
 	}
-	cols, numRows := gridLayout(n)
-	panelW, panelH := panelDimensions(contentW, gridH, cols, numRows)
 	const borderPaddingW = 4
 	const borderPaddingH = 5
+	var panelW, panelH int
+	if m.FocusedSymbol != "" {
+		panelW = contentW
+		panelH = gridH
+	} else {
+		cols, numRows := gridLayout(n)
+		panelW, panelH = panelDimensions(contentW, gridH, cols, numRows)
+	}
 	chartH := panelH - borderPaddingH
 	if chartH < 4 {
 		chartH = 4
 	}
 	for i, sym := range symbolsToShow {
 		panelWidth := panelW
-		if n%2 == 1 && i == n-1 {
-			panelWidth = panelW * 2
+		if m.FocusedSymbol == "" {
+			if n%2 == 1 && i == n-1 {
+				panelWidth = panelW * 2
+			}
+		}
+		if m.FocusedSymbol != "" && sym != m.FocusedSymbol {
+			continue
 		}
 		chartW := panelWidth - borderPaddingW
 		if chartW < 8 {
@@ -110,7 +121,7 @@ func (m model) ensureCurrentCandle(sym string, lastPriceStr string) {
 	if len(klines) == 0 {
 		return
 	}
-	intervalMs := getKlineIntervalMs()
+	intervalMs := getKlineIntervalMsForSymbol(sym)
 	nowMs := time.Now().UnixMilli()
 	last := klines[len(klines)-1]
 	nextCandleStart := last.OpenTime + intervalMs
