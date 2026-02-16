@@ -5,17 +5,17 @@ go 1.25.6
 require (
 	charm.land/bubbletea/v2 v2.0.0-rc.2
 	charm.land/lipgloss/v2 v2.0.0-beta.3.0.20251114164805-d267651963ad
+	github.com/NimbleMarkets/ntcharts/v2 v2.0.0-beta.5
 	github.com/adshao/go-binance/v2 v2.8.10
 	github.com/spf13/cobra v1.10.2
 	github.com/spf13/viper v1.21.0
 	go.yaml.in/yaml/v3 v3.0.4
 )
 
-// Fetch lipgloss from GitHub when charm.land is unavailable; this version declares module path charm.land/lipgloss/v2
 replace charm.land/lipgloss/v2 => github.com/charmbracelet/lipgloss/v2 v2.0.0-beta.3.0.20251114164805-d267651963ad
 
 require (
-	github.com/NimbleMarkets/ntcharts/v2 v2.0.0-beta.5 // indirect
+	charm.land/bubbles/v2 v2.0.0-rc.1 // indirect
 	github.com/bitly/go-simplejson v0.5.0 // indirect
 	github.com/charmbracelet/colorprofile v0.3.3 // indirect
 	github.com/charmbracelet/ultraviolet v0.0.0-20251116181749-377898bcce38 // indirect
@@ -32,6 +32,7 @@ require (
 	github.com/gorilla/websocket v1.5.3 // indirect
 	github.com/inconshreveable/mousetrap v1.1.0 // indirect
 	github.com/jpillora/backoff v1.0.0 // indirect
+	github.com/lrstanley/bubblezone/v2 v2.0.0-alpha.3 // indirect
 	github.com/lucasb-eyer/go-colorful v1.3.0 // indirect
 	github.com/mattn/go-runewidth v0.0.19 // indirect
 	github.com/muesli/cancelreader v0.2.2 // indirect

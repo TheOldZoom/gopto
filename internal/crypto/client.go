@@ -27,12 +27,16 @@ import (
 	"os"
 	"os/signal"
 	"strings"
+	"time"
 
 	"github.com/adshao/go-binance/v2"
 	"github.com/spf13/viper"
 )
 
+const reconnectDelay = 5 * time.Second
+
 var MarketChannel = make(chan *binance.WsMarketStatEvent, 100)
+var ErrorChannel = make(chan error, 10)
 
 func GetSymbols() Symbols {
 	symbolsStr := viper.GetString("binance.symbols")
@@ -51,22 +55,44 @@ func GetSymbols() Symbols {
 }
 
 func StreamMarket(symbols Symbols) {
-	handler := func(event *binance.WsMarketStatEvent) {
-		MarketChannel <- event
-	}
-	errHandler := func(err error) {
-		fmt.Printf("ws error %v\n", err)
-	}
-	doneC, stopC, err := binance.WsCombinedMarketStatServe(symbols, handler, errHandler)
-	if err != nil {
-		fmt.Printf("failed to start ws: %v\n", err)
-		return
-	}
 	sigChan := make(chan os.Signal, 1)
 	signal.Notify(sigChan, os.Interrupt)
-	<-sigChan
-	close(stopC)
-	<-doneC
+	for {
+		handler := func(event *binance.WsMarketStatEvent) {
+			MarketChannel <- event
+		}
+		errHandler := func(err error) {
+			select {
+			case ErrorChannel <- err:
+			default:
+			}
+		}
+		doneC, stopC, err := binance.WsCombinedMarketStatServe(symbols, handler, errHandler)
+		if err != nil {
+			select {
+			case ErrorChannel <- err:
+			default:
+			}
+			select {
+			case <-sigChan:
+				return
+			case <-time.After(reconnectDelay):
+			}
+			continue
+		}
+		select {
+		case <-sigChan:
+			close(stopC)
+			<-doneC
+			return
+		case <-doneC:
+			select {
+			case <-sigChan:
+				return
+			case <-time.After(reconnectDelay):
+			}
+		}
+	}
 }
 
 func SymbolExists(symbol string) (bool, error) {
@@ -74,7 +100,23 @@ func SymbolExists(symbol string) (bool, error) {
 	client := binance.NewClient("", "")
 	info, err := client.NewExchangeInfoService().Symbol(symbol).Do(context.Background())
 	if err != nil {
+		fmt.Printf("failed to check if symbol exists: %v\n", err)
 		return false, err
 	}
 	return info.Symbols[0].Status == "TRADING", nil
+}
+
+func FetchKlines(ctx context.Context, symbol string, interval string, limit int) ([]*binance.Kline, error) {
+	symbol = strings.ToUpper(symbol)
+	client := binance.NewClient("", "")
+	klines, err := client.NewKlinesService().Symbol(symbol).Interval(interval).Limit(limit).Do(ctx)
+	if err != nil {
+		fmt.Printf("failed to fetch klines: %v\n", err)
+		return nil, err
+	}
+	if len(klines) == 0 {
+		fmt.Printf("no klines found for symbol: %s\n", symbol)
+		return nil, fmt.Errorf("no klines found for symbol: %s", symbol)
+	}
+	return klines, nil
 }

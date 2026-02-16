@@ -14,6 +14,7 @@ build:
 	done
 
 build-os:
+	@bash scripts/license.sh
 	@go build -o build/gopto .
 
 install: build-os
