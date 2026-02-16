@@ -154,8 +154,53 @@ func applySettingValue(i int, valueStr string) error {
 		if err != nil || n <= 0 {
 			return nil
 		}
-		if r.key == "max_symbols" && n > 4 {
-			n = 4
+		switch r.key {
+		case "kline_limit":
+			if n > 1000 {
+				n = 1000
+			}
+		case "x_axis_steps", "y_axis_steps":
+			if n < 1 {
+				n = 1
+			}
+			if n > 20 {
+				n = 20
+			}
+		case "kline_refresh_interval_sec":
+			if n < 5 {
+				n = 5
+			}
+			if n > 3600 {
+				n = 3600
+			}
+		case "redraw_interval_sec":
+			if n < 1 {
+				n = 1
+			}
+			if n > 60 {
+				n = 60
+			}
+		case "stale_threshold_sec":
+			if n < 5 {
+				n = 5
+			}
+			if n > 600 {
+				n = 600
+			}
+		case "reconnect_delay_sec":
+			if n < 1 {
+				n = 1
+			}
+			if n > 120 {
+				n = 120
+			}
+		case "max_symbols":
+			if n > 4 {
+				n = 4
+			}
+			if n < 1 {
+				n = 1
+			}
 		}
 		viper.Set("settings."+r.key, n)
 	}
@@ -184,6 +229,9 @@ func getKlineLimit() int {
 	if n <= 0 {
 		return 60
 	}
+	if n > 1000 {
+		return 1000
+	}
 	return n
 }
 
@@ -191,6 +239,9 @@ func getXAxisSteps() int {
 	n := viper.GetInt("settings.x_axis_steps")
 	if n <= 0 {
 		return 6
+	}
+	if n > 20 {
+		return 20
 	}
 	return n
 }
@@ -200,13 +251,19 @@ func getYAxisSteps() int {
 	if n <= 0 {
 		return 2
 	}
+	if n > 20 {
+		return 20
+	}
 	return n
 }
 
 func getKlineRefreshInterval() time.Duration {
 	sec := viper.GetInt("settings.kline_refresh_interval_sec")
-	if sec <= 0 {
+	if sec < 5 {
 		sec = 60
+	}
+	if sec > 3600 {
+		sec = 3600
 	}
 	return time.Duration(sec) * time.Second
 }
@@ -216,13 +273,19 @@ func getRedrawInterval() time.Duration {
 	if sec <= 0 {
 		sec = 1
 	}
+	if sec > 60 {
+		sec = 60
+	}
 	return time.Duration(sec) * time.Second
 }
 
 func getStaleThreshold() time.Duration {
 	sec := viper.GetInt("settings.stale_threshold_sec")
-	if sec <= 0 {
+	if sec < 5 {
 		sec = 15
+	}
+	if sec > 600 {
+		sec = 600
 	}
 	return time.Duration(sec) * time.Second
 }
@@ -232,8 +295,8 @@ func getMaxSymbols() int {
 	if n <= 0 {
 		return 4
 	}
-	if n > 8 {
-		return 8
+	if n > 4 {
+		return 4
 	}
 	return n
 }
