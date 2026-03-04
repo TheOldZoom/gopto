@@ -1,62 +1,59 @@
 # Gopto
 
-Terminal UI for tracking crypto prices and candlestick charts. Real-time spot data from Binance with no API keys required.
+A terminal app for tracking crypto prices and candlestick charts in real time. Uses Binance public data—no account or API keys needed. Just download and run.
 
 ![Gopto showcase project](.github/images/showcase.png)
 
-> This is my first project using Go.
-## Features
+## What you get
 
-- **Live price stream** — Combined WebSocket feed for multiple symbols (e.g. BTC, ETH)
-- **OHLC charts** — Time-series candlestick charts per symbol with configurable intervals (1s, 1m, 5m, 1h, 1d, etc.)
-- **TUI-first** — Built with [Bubble Tea](https://github.com/charmbracelet/bubbletea) and [Lipgloss](https://github.com/charmbracelet/lipgloss); runs in any terminal
-- **Configurable** — Symbols, kline intervals, refresh rates, and UI settings via config file or in-app menu
-- **No keys needed** — Uses Binance public market endpoints only
+- **Live prices** — Multiple symbols (e.g. BTC, ETH) in one view
+- **Candlestick charts** — Configurable intervals (1m, 5m, 1h, 1d, etc.)
+- **Runs in your terminal** — No browser required
+- **Configurable** — Add/remove symbols and change settings from the in-app menu or config file
 
-## Quick Start
+---
 
-### Prerequisites
+## Install (download and run)
 
-- [Go](https://go.dev/) 1.21+ (project uses Go 1.25 in `go.mod`; adjust if needed for your toolchain)
+**You need:** a terminal (Terminal.app, PowerShell, Windows Terminal, etc.). Nothing else.
 
-### Install
+1. Open **[Releases](https://github.com/theoldzoom/gopto/releases)** and download the file for your system:
 
-**From source:**
+   | I use… | Download this file |
+   |--------|---------------------|
+   | **Windows** (most PCs) | `gopto-windows-amd64.exe` |
+   | **Windows** (ARM, e.g. some tablets) | `gopto-windows-arm64.exe` |
+   | **macOS** (Intel) | `gopto-darwin-amd64` |
+   | **macOS** (Apple Silicon M1/M2/M3) | `gopto-darwin-arm64` |
+   | **Linux** (x86_64) | `gopto-linux-amd64` |
+   | **Linux** (ARM64) | `gopto-linux-arm64` |
 
-```bash
-git clone https://github.com/theoldzoom/gopto.git
-cd gopto
-go build -o gopto .
-sudo install -m 755 gopto /usr/local/bin/gopto
-```
+2. Run it:
 
-**Using the Makefile:**
+   - **Windows:** Put the `.exe` somewhere (e.g. Desktop or a folder). Open a terminal in that folder and run:
+     ```powershell
+     .\gopto-windows-amd64.exe
+     ```
+     (You can rename the file to `gopto.exe` if you like.)
+   - **macOS / Linux:** Move the file to a folder (e.g. `~/bin` or `/usr/local/bin`). In a terminal:
+     ```bash
+     chmod +x gopto-darwin-arm64   # or gopto-linux-amd64, etc.
+     ./gopto-darwin-arm64
+     ```
+     To install for all users on Linux/macOS (optional): `sudo mv gopto-linux-amd64 /usr/local/bin/gopto && sudo chmod +x /usr/local/bin/gopto`, then run `gopto` from anywhere.
 
-```bash
-git clone https://github.com/theoldzoom/gopto.git
-cd gopto
-make install     # build and install to /usr/local/bin/gopto
-```
+That’s it. On first run, Gopto creates a config file with defaults and connects to Binance. Press **m** to open the menu (add symbols, settings, etc.).
 
-### Run
+---
 
-```bash
-gopto
-```
+## First run and config
 
-On first run, config is created at `~/.config/gopto/config.yaml` with defaults (e.g. `BTCUSDT`, `ETHUSDT`). The TUI will connect to Binance and show live prices and charts.
+- **First run:** A config file is created at `~/.config/gopto/config.yaml` (on Windows: `%USERPROFILE%\.config\gopto\config.yaml`) with default symbols (e.g. BTC, ETH). The app will connect and show live prices and charts.
+- **Override config path:** Run with `--config /path/to/config.yaml` (or `--config C:\path\to\config.yaml` on Windows).
 
 ### Config file (optional)
 
-Default path: `$HOME/.config/gopto/config.yaml`.
-
-Override with a flag:
-
-```bash
-gopto --config /path/to/config.yaml
-```
-
-defaults.yaml file
+You can edit the config file to change default symbols and settings. Defaults look like this:
 
 ```yaml
 binance:
@@ -74,6 +71,8 @@ settings:
   max_symbols: 4
   menu_key: "m"
 ```
+
+---
 
 ## Usage
 
@@ -134,6 +133,47 @@ Per-symbol intervals can be set from the TUI (focus symbol → **i** → type in
 - [ntcharts](https://github.com/NimbleMarkets/ntcharts) — Time-series line/candle charts
 - [go-binance](https://github.com/adshao/go-binance) — Binance REST + WebSocket
 - [Viper](https://github.com/spf13/viper) + [Cobra](https://github.com/spf13/cobra) — Config and CLI
+
+---
+
+## Build from source
+
+If you prefer to build from source (e.g. to contribute or use the latest unreleased code), you need [Go](https://go.dev/) 1.21+.
+
+**Linux / macOS:**
+
+```bash
+git clone https://github.com/theoldzoom/gopto.git
+cd gopto
+make build
+make install   # optional: install to /usr/local/bin/gopto (requires sudo)
+```
+
+Then run `./build/gopto` or `gopto` if you ran `make install`.
+
+**Windows:**
+
+```powershell
+git clone https://github.com/theoldzoom/gopto.git
+cd gopto
+go build -o build\gopto.exe .
+```
+
+Run `build\gopto.exe`.
+
+### Creating GitHub releases
+
+To build binaries for all platforms and upload them to a new release:
+
+1. Run `make build-all`. This produces in `build/`:
+   - `gopto-linux-amd64`, `gopto-linux-arm64`
+   - `gopto-darwin-amd64`, `gopto-darwin-arm64`
+   - `gopto-windows-amd64.exe`, `gopto-windows-arm64.exe`
+2. Create a new release on GitHub and attach these six files (or the subset you want to publish).
+
+Use `make clean` to remove the `build/` directory.
+
+---
 
 ## Contributing
 
